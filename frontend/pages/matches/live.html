@@ -288,9 +288,11 @@ async function loadMatchList() {
   try {
     // Live/paused matches stay pickable regardless of date (already in
     // progress). Finished matches have nothing left to track live, so they're
-    // dropped entirely. Scheduled matches not happening today are still shown
-    // (so it's clear they exist / aren't forgotten) but locked - starting a
-    // live match for a fixture next week doesn't make sense.
+    // dropped entirely - same for scheduled matches whose date has already
+    // passed (never started, no result - just stale). Scheduled matches for
+    // a future day are still shown (so it's clear they exist / aren't
+    // forgotten) but locked - starting a live match for a fixture next week
+    // doesn't make sense.
     const all = await apiGet('/matches?limit=50');
     const sel = document.getElementById('matchSelector');
     const prev = sel.value;
@@ -298,7 +300,11 @@ async function loadMatchList() {
 
     const today = new Date(); today.setHours(0,0,0,0);
     const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate()+1);
-    const pickable = all.filter(m => m.status !== 'finished');
+    const pickable = all.filter(m => {
+      if (m.status === 'live' || m.status === 'paused') return true;
+      if (m.status === 'finished') return false;
+      return new Date(m.match_date) >= today;
+    });
 
     const statOrder = { live:0, paused:1, scheduled:2, finished:3 };
     pickable.sort((a, b) => (statOrder[a.status||'scheduled']||2) - (statOrder[b.status||'scheduled']||2));
