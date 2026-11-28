@@ -286,21 +286,33 @@ const EVENT_META = {
 /* ── Bootstrap ────────────────────────────────────────────────────── */
 async function loadMatchList() {
   try {
-    // Load all scheduled + live matches for today and near future
+    // Live/paused matches stay pickable regardless of date (already in
+    // progress). Finished matches have nothing left to track live, so they're
+    // dropped entirely. Scheduled matches not happening today are still shown
+    // (so it's clear they exist / aren't forgotten) but locked - starting a
+    // live match for a fixture next week doesn't make sense.
     const all = await apiGet('/matches?limit=50');
     const sel = document.getElementById('matchSelector');
     const prev = sel.value;
     sel.innerHTML = '<option value="">-- Odaberite utakmicu --</option>';
 
-    const statOrder = { live:0, paused:1, scheduled:2, finished:3 };
-    all.sort((a, b) => (statOrder[a.status||'scheduled']||2) - (statOrder[b.status||'scheduled']||2));
+    const today = new Date(); today.setHours(0,0,0,0);
+    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate()+1);
+    const pickable = all.filter(m => m.status !== 'finished');
 
-    all.forEach(m => {
+    const statOrder = { live:0, paused:1, scheduled:2, finished:3 };
+    pickable.sort((a, b) => (statOrder[a.status||'scheduled']||2) - (statOrder[b.status||'scheduled']||2));
+
+    pickable.forEach(m => {
       const statusLabel = { live:'🔴 LIVE', paused:'⏸ Pauza', scheduled:'⏳', finished:'✅ Završeno' };
-      const d = new Date(m.match_date).toLocaleDateString('bs-BA');
+      const d = new Date(m.match_date);
+      const dStr = d.toLocaleDateString('bs-BA');
+      const isLockedForLater = m.status === 'scheduled' && !(d >= today && d < tomorrow);
       const opt = document.createElement('option');
       opt.value = m.id;
-      opt.textContent = `${statusLabel[m.status]||'⏳'} ${d} - ${m.selection_name||'?'} vs ${m.opponent}`;
+      const label = `${statusLabel[m.status]||'⏳'} ${dStr} - ${m.selection_name||'?'} vs ${m.opponent}`;
+      opt.textContent = isLockedForLater ? `🔒 ${label} (moguće tek na dan utakmice)` : label;
+      if (isLockedForLater) opt.disabled = true;
       if (m.status === 'live' || m.status === 'paused') opt.style.fontWeight = '700';
       sel.appendChild(opt);
     });
