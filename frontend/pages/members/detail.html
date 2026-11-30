@@ -675,17 +675,24 @@
 
       /* ── Quick stats ── */
       let goals = m.goals || 0, assists = m.assists || 0;
+      let conceded = 0, cleanSheets = 0;
       let trainingPct = null, matchAttPct = null;
       try {
         const ps = await apiGet('/stats/player/' + id);
-        goals   = ps.totals?.goals   ?? goals;
-        assists = ps.totals?.assists ?? assists;
+        goals       = ps.totals?.goals        ?? goals;
+        assists     = ps.totals?.assists      ?? assists;
+        conceded    = ps.totals?.conceded     ?? 0;
+        cleanSheets = ps.totals?.clean_sheets ?? 0;
       } catch (_) {}
       try { trainingPct = (await apiGet('/stats/attendance/training/' + id)).pct; } catch (_) {}
       try { matchAttPct = (await apiGet('/stats/attendance/match/' + id)).pct; } catch (_) {}
+      const goalkeeperRows = m.position === 'Golman' ? `
+        <tr><td class="text-muted">Primljeni golovi</td><td class="fw-semibold">${conceded}</td></tr>
+        <tr><td class="text-muted">Cleansheet</td><td class="fw-semibold">${cleanSheets}</td></tr>` : '';
       document.getElementById('quickStatsTable').innerHTML = `
         <tr><td class="text-muted">Golovi</td><td class="fw-semibold">${goals}</td></tr>
         <tr><td class="text-muted">Asistencije</td><td class="fw-semibold">${assists}</td></tr>
+        ${goalkeeperRows}
         <tr><td class="text-muted">Dolazak na trening</td><td class="fw-semibold">${trainingPct != null ? trainingPct + '%' : '-'}</td></tr>
         <tr><td class="text-muted">Dolazak na utakmice</td><td class="fw-semibold">${matchAttPct != null ? matchAttPct + '%' : '-'}</td></tr>
         <tr><td class="text-muted">Uplaćene čl.</td><td class="fw-semibold">${fees.filter(f => f.status === 'paid').length} / ${fees.length}</td></tr>`;

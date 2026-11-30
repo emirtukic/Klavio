@@ -23,14 +23,23 @@ exports.getPlayerStats = async (req, res) => {
       WHERE ps.member_id = ? AND ps.club_id = ?
       ORDER BY m.match_date DESC
     `, [memberId, req.user.club_id]);
-    const totals = rows.reduce((acc, r) => ({
-      goals: acc.goals + r.goals,
-      assists: acc.assists + r.assists,
-      yellow_cards: acc.yellow_cards + r.yellow_cards,
-      red_cards: acc.red_cards + r.red_cards,
-      minutes_played: acc.minutes_played + r.minutes_played,
-      matches: acc.matches + 1
-    }), { goals: 0, assists: 0, yellow_cards: 0, red_cards: 0, minutes_played: 0, matches: 0 });
+    // Conceded/clean-sheet only make sense for a goalkeeper, but they're
+    // cheap to compute for anyone from data we already have (no separate
+    // GK-only input needed) - a match counts if the player actually took
+    // the field at all.
+    const totals = rows.reduce((acc, r) => {
+      const played = (r.minutes_played || 0) > 0;
+      return {
+        goals: acc.goals + r.goals,
+        assists: acc.assists + r.assists,
+        yellow_cards: acc.yellow_cards + r.yellow_cards,
+        red_cards: acc.red_cards + r.red_cards,
+        minutes_played: acc.minutes_played + r.minutes_played,
+        matches: acc.matches + 1,
+        conceded: acc.conceded + (played ? (r.goals_against || 0) : 0),
+        clean_sheets: acc.clean_sheets + (played && r.goals_against === 0 ? 1 : 0),
+      };
+    }, { goals: 0, assists: 0, yellow_cards: 0, red_cards: 0, minutes_played: 0, matches: 0, conceded: 0, clean_sheets: 0 });
     res.json({ stats: rows, totals });
   } catch (err) { res.status(500).json({ message: 'Server error' }); }
 };
