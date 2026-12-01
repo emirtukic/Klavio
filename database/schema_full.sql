@@ -249,6 +249,7 @@ CREATE TABLE IF NOT EXISTS player_stats (
   red_cards INT DEFAULT 0,
   minutes_played INT DEFAULT 90,
   started BOOLEAN DEFAULT TRUE,
+  conceded_override INT NULL,
   UNIQUE KEY uq_player_match (member_id, match_id),
   FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE,
   FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE

@@ -224,6 +224,13 @@
           <label class="form-check-label" for="statStarter">Startna postava</label>
         </div>
 
+        <!-- Golman: ručni unos primljenih golova (npr. kod izmjene golmana) -->
+        <div class="mb-1 mt-2 d-none" id="statGkRow">
+          <label class="form-label small">Primljeni golovi (ručno)</label>
+          <input type="number" class="form-control" id="statConcededOverride" min="0" placeholder="Automatski, prema rezultatu utakmice">
+          <div class="form-text">Ostavi prazno za automatski izračun. Upiši broj samo ako je bilo izmjene golmana u ovoj utakmici.</div>
+        </div>
+
         <!-- Hint: existing stats -->
         <div id="statExistingHint" class="alert alert-info py-2 small d-none mt-2">
           <i class="bi bi-info-circle me-1"></i>Postoje statistike za ovog igrača - bit će prepisane.
@@ -528,12 +535,18 @@
     document.getElementById('statRed').value     = 0;
     document.getElementById('statStarter').checked = true;
     document.getElementById('statExistingHint').classList.add('d-none');
+    document.getElementById('statGkRow').classList.add('d-none');
+    document.getElementById('statConcededOverride').value = '';
 
     // On player change - pre-fill if stats already exist
     sel.onchange = () => {
       const mid = parseInt(sel.value);
       const existing = currentStats.find(s => s.member_id === mid);
+      const member = allMembers.find(m => m.id === mid);
       const hint = document.getElementById('statExistingHint');
+      const gkRow = document.getElementById('statGkRow');
+      gkRow.classList.toggle('d-none', member?.position !== 'Golman');
+      document.getElementById('statConcededOverride').value = existing?.conceded_override ?? '';
       if (existing) {
         document.getElementById('statGoals').value   = existing.goals || 0;
         document.getElementById('statAssists').value = existing.assists || 0;
@@ -561,6 +574,7 @@
       yellow_cards:   parseInt(document.getElementById('statYellow').value)  || 0,
       red_cards:      parseInt(document.getElementById('statRed').value)     || 0,
       started:        document.getElementById('statStarter').checked,
+      conceded_override: document.getElementById('statConcededOverride').value,
     };
     try {
       await apiPost('/stats/match/' + matchId, body);

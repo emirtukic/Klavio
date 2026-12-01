@@ -28,8 +28,12 @@ exports.getPlayerStats = async (req, res) => {
     // GK-only input needed). Gated on `started` rather than minutes_played>0 -
     // if a match had two keepers (one starting, one subbed in), crediting
     // both with the match's full goals_against would double-count it.
+    // `conceded_override` lets a coach manually set this per player per
+    // match (e.g. there was a keeper change) when the auto split isn't right.
     const totals = rows.reduce((acc, r) => {
-      const started = !!r.started;
+      const hasOverride = r.conceded_override !== null && r.conceded_override !== undefined;
+      const conceded = hasOverride ? r.conceded_override : (r.started ? (r.goals_against || 0) : 0);
+      const cleanSheet = hasOverride ? conceded === 0 : !!(r.started && r.goals_against === 0);
       return {
         goals: acc.goals + r.goals,
         assists: acc.assists + r.assists,
@@ -37,8 +41,8 @@ exports.getPlayerStats = async (req, res) => {
         red_cards: acc.red_cards + r.red_cards,
         minutes_played: acc.minutes_played + r.minutes_played,
         matches: acc.matches + 1,
-        conceded: acc.conceded + (started ? (r.goals_against || 0) : 0),
-        clean_sheets: acc.clean_sheets + (started && r.goals_against === 0 ? 1 : 0),
+        conceded: acc.conceded + conceded,
+        clean_sheets: acc.clean_sheets + (cleanSheet ? 1 : 0),
       };
     }, { goals: 0, assists: 0, yellow_cards: 0, red_cards: 0, minutes_played: 0, matches: 0, conceded: 0, clean_sheets: 0 });
     res.json({ stats: rows, totals });
@@ -150,18 +154,20 @@ exports.getClubStats = async (req, res) => {
 };
 
 exports.upsertStats = async (req, res) => {
-  const { member_id, goals, assists, yellow_cards, red_cards, minutes_played, started } = req.body;
+  const { member_id, goals, assists, yellow_cards, red_cards, minutes_played, started, conceded_override } = req.body;
   const match_id = req.params.matchId;
   try {
     if (!(await assertClubOwned('matches', match_id, req.user.club_id))) return res.status(404).json({ message: 'Utakmica nije pronađena' });
     if (!(await assertClubOwned('members', member_id, req.user.club_id))) return res.status(404).json({ message: 'Član nije pronađen' });
     const minutes = Math.min(Math.max(parseInt(minutes_played) || 90, 0), 90);
+    const override = (conceded_override === '' || conceded_override === null || conceded_override === undefined)
+      ? null : Math.max(parseInt(conceded_override) || 0, 0);
     await db.query(`
-      INSERT INTO player_stats (member_id, match_id, club_id, goals, assists, yellow_cards, red_cards, minutes_played, started)
-      VALUES (?,?,?,?,?,?,?,?,?)
+      INSERT INTO player_stats (member_id, match_id, club_id, goals, assists, yellow_cards, red_cards, minutes_played, started, conceded_override)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
       ON DUPLICATE KEY UPDATE goals=VALUES(goals), assists=VALUES(assists), yellow_cards=VALUES(yellow_cards),
-        red_cards=VALUES(red_cards), minutes_played=VALUES(minutes_played), started=VALUES(started)
-    `, [member_id, match_id, req.user.club_id, goals||0, assists||0, yellow_cards||0, red_cards||0, minutes, started??true]);
+        red_cards=VALUES(red_cards), minutes_played=VALUES(minutes_played), started=VALUES(started), conceded_override=VALUES(conceded_override)
+    `, [member_id, match_id, req.user.club_id, goals||0, assists||0, yellow_cards||0, red_cards||0, minutes, started??true, override]);
     res.json({ message: 'Statistika ažurirana' });
   } catch (err) { res.status(500).json({ message: 'Server error' }); }
 };
