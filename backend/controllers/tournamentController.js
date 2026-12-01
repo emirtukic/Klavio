@@ -62,7 +62,7 @@ exports.getMine = async (req, res) => {
       SELECT t.*,
         (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') FROM tournament_selections ts JOIN selections s ON s.id=ts.selection_id WHERE ts.tournament_id=t.id) as selection_names,
         ma.status as rsvp_status, ma.note as rsvp_note,
-        tef.status as fee_status, tef.amount as fee_amount
+        tef.status as fee_status, tef.amount as fee_amount, tef.paid_date as fee_paid_date
       FROM member_availability ma
       JOIN tournaments t ON t.id = ma.event_id AND ma.event_type = 'tournament'
       LEFT JOIN tournament_entry_fees tef ON tef.tournament_id = t.id AND tef.member_id = ma.member_id

@@ -87,6 +87,16 @@
         </table>
       </div>
     </div>
+
+    <div class="card table-card mt-3 d-none" id="kotizacijeCard">
+      <div class="card-header fw-semibold"><i class="bi bi-trophy me-1 text-warning"></i>Kotizacije za turnire</div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 table-mobile-cards">
+          <thead><tr><th>Turnir</th><th>Iznos</th><th>Status</th><th>Plaćeno dana</th></tr></thead>
+          <tbody id="kotizacijeBody"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -123,6 +133,19 @@ async function load() {
     document.getElementById('sOutstanding').textContent = fmt(outstanding);
 
     renderTable();
+
+    try {
+      const tournaments = await apiGet('/tournaments/mine');
+      const kotizacije = tournaments.filter(t => t.fee_amount != null);
+      document.getElementById('kotizacijeCard').classList.toggle('d-none', kotizacije.length === 0);
+      document.getElementById('kotizacijeBody').innerHTML = kotizacije.map(t => `
+        <tr>
+          <td data-label="Turnir">${escHtml(t.name)}</td>
+          <td data-label="Iznos" class="fw-semibold">${fmt(t.fee_amount)}</td>
+          <td data-label="Status">${t.fee_status === 'paid' ? '<span class="badge bg-success">Plaćeno</span>' : '<span class="badge bg-warning text-dark">Na čekanju</span>'}</td>
+          <td data-label="Plaćeno dana" class="small">${fmtD(t.fee_paid_date)}</td>
+        </tr>`).join('');
+    } catch(_) {}
   } catch(e) { showToast(e.message, 'error'); }
 }
 
