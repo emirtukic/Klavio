@@ -25,10 +25,11 @@ exports.getPlayerStats = async (req, res) => {
     `, [memberId, req.user.club_id]);
     // Conceded/clean-sheet only make sense for a goalkeeper, but they're
     // cheap to compute for anyone from data we already have (no separate
-    // GK-only input needed) - a match counts if the player actually took
-    // the field at all.
+    // GK-only input needed). Gated on `started` rather than minutes_played>0 -
+    // if a match had two keepers (one starting, one subbed in), crediting
+    // both with the match's full goals_against would double-count it.
     const totals = rows.reduce((acc, r) => {
-      const played = (r.minutes_played || 0) > 0;
+      const started = !!r.started;
       return {
         goals: acc.goals + r.goals,
         assists: acc.assists + r.assists,
@@ -36,8 +37,8 @@ exports.getPlayerStats = async (req, res) => {
         red_cards: acc.red_cards + r.red_cards,
         minutes_played: acc.minutes_played + r.minutes_played,
         matches: acc.matches + 1,
-        conceded: acc.conceded + (played ? (r.goals_against || 0) : 0),
-        clean_sheets: acc.clean_sheets + (played && r.goals_against === 0 ? 1 : 0),
+        conceded: acc.conceded + (started ? (r.goals_against || 0) : 0),
+        clean_sheets: acc.clean_sheets + (started && r.goals_against === 0 ? 1 : 0),
       };
     }, { goals: 0, assists: 0, yellow_cards: 0, red_cards: 0, minutes_played: 0, matches: 0, conceded: 0, clean_sheets: 0 });
     res.json({ stats: rows, totals });
