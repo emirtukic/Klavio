@@ -624,6 +624,8 @@
             </select>
           </div>
           <div class="col-md-5">
+            <label class="form-label fw-semibold small mb-1 text-muted text-uppercase" style="font-size:0.7rem;letter-spacing:0.06em">Teren</label>
+            <div class="formation-btns mb-2" id="pitchSizeBtns"></div>
             <label class="form-label fw-semibold small mb-1 text-muted text-uppercase" style="font-size:0.7rem;letter-spacing:0.06em">Formacija</label>
             <div class="formation-btns" id="formationBtns"></div>
           </div>
@@ -807,11 +809,17 @@ const FORMATIONS = {
   '5-3-2':   [[2,'FWD'],[3,'MID'],[5,'DEF'],[1,'GK']],
   '5-4-1':   [[1,'FWD'],[4,'MID'],[5,'DEF'],[1,'GK']],
   // Small-sided formats used by youth/academy selections (5v5/6v6/7v7).
-  '4+1':     [[1,'FWD'],[2,'MID'],[1,'DEF'],[1,'GK']],
-  '5+1':     [[1,'FWD'],[2,'MID'],[2,'DEF'],[1,'GK']],
-  '1-2-1-2': [[2,'FWD'],[1,'MID'],[2,'DEF'],[1,'GK']],
-  '6+1':     [[1,'FWD'],[3,'MID'],[2,'DEF'],[1,'GK']],
+  '4+1':         [[1,'FWD'],[2,'MID'],[1,'DEF'],[1,'GK']],
+  '5 plus jedan': [[2,'FWD'],[1,'MID'],[2,'DEF'],[1,'GK']],
+  '6+1':         [[1,'FWD'],[3,'MID'],[2,'DEF'],[1,'GK']],
 };
+const PITCH_SIZE_GROUPS = {
+  big:   ['4-4-2','4-3-3','4-5-1','4-2-3-1','3-5-2','3-4-3','5-3-2','5-4-1'],
+  small: ['4+1','5 plus jedan','6+1'],
+};
+// Matches saved before "5+1" was replaced by "5 plus jedan" still have the
+// old key in matches.formation - keep loading those correctly.
+const LEGACY_FORMATION_ALIASES = { '5+1': '5 plus jedan' };
 const POS_LABELS = {
   GK:  {1:['GK']},
   DEF: {1:['CB'], 2:['LCB','RCB'], 3:['LB','CB','RB'], 4:['LB','CB','CB','RB'], 5:['LB','LCB','CB','RCB','RB']},
@@ -824,6 +832,7 @@ const BENCH_SIZE = 7;
 
 /* ── State ───────────────────────────────────────────────────── */
 let currentFormation = '4-4-2';
+let pitchSize = 'big';
 let pitchSlots = [];
 let benchSlots = [];
 let allMembers = [];
@@ -834,6 +843,7 @@ let rsvpYesIds = null; // Set of member ids who confirmed 'yes' for the current 
 
 /* ── Boot ────────────────────────────────────────────────────── */
 async function init() {
+  buildPitchSizeBtns();
   buildFormationBtns();
   benchSlots = Array.from({length: BENCH_SIZE}, (_,i) => ({id:'bench-'+i, playerId:null, player:null}));
   pitchSlots = buildSlots(currentFormation);
@@ -881,17 +891,32 @@ function onSelectionFilterChange() {
 }
 
 /* ── Formation ───────────────────────────────────────────────── */
+function buildPitchSizeBtns() {
+  const el = document.getElementById('pitchSizeBtns');
+  el.innerHTML = `
+    <button class="fm-btn${pitchSize==='big'?' active':''}" onclick="setPitchSize('big')">Veliki teren</button>
+    <button class="fm-btn${pitchSize==='small'?' active':''}" onclick="setPitchSize('small')">Mali teren</button>`;
+}
+
+function setPitchSize(size) {
+  if (size === pitchSize || !PITCH_SIZE_GROUPS[size]) return;
+  setFormation(PITCH_SIZE_GROUPS[size][0]);
+}
+
 function buildFormationBtns() {
   const el = document.getElementById('formationBtns');
-  el.innerHTML = Object.keys(FORMATIONS).map(k =>
+  el.innerHTML = PITCH_SIZE_GROUPS[pitchSize].map(k =>
     `<button class="fm-btn${k===currentFormation?' active':''}" onclick="setFormation('${k}')">${k}</button>`
   ).join('');
 }
 
 function setFormation(key, clearPlayers = true) {
+  key = LEGACY_FORMATION_ALIASES[key] || key;
   if (!(key in FORMATIONS)) return;
   currentFormation = key;
-  document.querySelectorAll('.fm-btn').forEach(b => b.classList.toggle('active', b.textContent === key));
+  pitchSize = PITCH_SIZE_GROUPS.small.includes(key) ? 'small' : 'big';
+  buildPitchSizeBtns();
+  buildFormationBtns();
   document.getElementById('formationLabel').textContent = key;
   if (clearPlayers) {
     pitchSlots = buildSlots(key);
