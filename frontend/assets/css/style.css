@@ -748,6 +748,14 @@ tbody tr { animation: rowFadeIn 0.2s ease both; }
 [data-theme="dark"] .badge-pending   { background: rgba(133,77,14,0.25);  color: #fbbf24; }
 [data-theme="dark"] .badge-overdue   { background: rgba(153,27,27,0.25);  color: #f87171; }
 
+[data-theme="dark"] .finance-type-income  { background: rgba(22,101,52,0.25); color: #4ade80; }
+[data-theme="dark"] .finance-type-expense { background: rgba(153,27,27,0.25); color: #f87171; }
+
+[data-theme="dark"] .rsvp-yes     { background: rgba(22,101,52,0.25);  color: #4ade80; border-color: rgba(74,222,128,0.4); }
+[data-theme="dark"] .rsvp-maybe   { background: rgba(133,77,14,0.25);  color: #fbbf24; border-color: rgba(251,191,36,0.4); }
+[data-theme="dark"] .rsvp-no      { background: rgba(153,27,27,0.25);  color: #f87171; border-color: rgba(248,113,113,0.4); }
+[data-theme="dark"] .rsvp-pending { background: rgba(71,85,105,0.3);   color: var(--neutral-500); border-color: var(--neutral-100); }
+
 [data-theme="dark"] .dark-mode-btn { color: var(--neutral-500); }
 [data-theme="dark"] .dark-mode-btn:hover { background: var(--neutral-100); color: var(--neutral-700); }
 
