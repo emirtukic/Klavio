@@ -157,13 +157,13 @@ function newClubNotificationHtml(clubName, clubCity, adminName, adminEmail) {
               Novi klub registrovan &#127881;
             </h1>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:24px 0;">
-              <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">Klub</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${clubName}</span></td></tr>
-              <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">Grad</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${clubCity || '-'}</span></td></tr>
-              <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">Administrator</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${adminName}</span></td></tr>
-              <tr><td style="padding:8px 0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">E-mail</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${adminEmail}</span></td></tr>
+              <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">Klub</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${escapeHtml(clubName)}</span></td></tr>
+              <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">Grad</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${escapeHtml(clubCity) || '-'}</span></td></tr>
+              <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">Administrator</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${escapeHtml(adminName)}</span></td></tr>
+              <tr><td style="padding:8px 0;"><span style="font-size:13px;color:#94a3b8;font-family:${FONT};">E-mail</span><br><span style="font-size:15px;color:#0f172a;font-weight:600;font-family:${FONT};">${escapeHtml(adminEmail)}</span></td></tr>
             </table>`;
 
-  return emailWrap(`Novi klub: ${clubName}`, body);
+  return emailWrap(`Novi klub: ${escapeHtml(clubName)}`, body);
 }
 
 /* ── Internal notification - new support ticket (sent to the Klavio team) ── */

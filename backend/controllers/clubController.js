@@ -98,7 +98,7 @@ exports.remove = async (req, res) => {
     // Delete in FK-safe order
     await conn.query('DELETE ta FROM training_attendance ta JOIN training_sessions ts ON ta.session_id = ts.id WHERE ts.club_id = ?', [id]);
     await conn.query('DELETE mf FROM membership_fees mf JOIN members m ON mf.member_id = m.id WHERE m.club_id = ?', [id]);
-    await conn.query('DELETE FROM appointments WHERE coach_id IN (SELECT id FROM coaches WHERE club_id = ?)', [id]);
+    await conn.query('DELETE FROM appointments WHERE club_id = ?', [id]);
     await conn.query('DELETE FROM training_sessions WHERE club_id = ?', [id]);
     await conn.query('DELETE FROM matches WHERE club_id = ?', [id]);
     await conn.query('DELETE FROM members WHERE club_id = ?', [id]);

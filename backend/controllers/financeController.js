@@ -55,7 +55,7 @@ exports.update = async (req, res) => {
   try {
     await db.query(
       'UPDATE finances SET type=COALESCE(?,type), category=COALESCE(?,category), description=COALESCE(?,description), amount=COALESCE(?,amount), date=COALESCE(?,date), reference=COALESCE(?,reference) WHERE id=? AND club_id=?',
-      [type||null, category||null, description||null, amount||null, date||null, reference||null, req.params.id, req.user.club_id]
+      [type||null, category||null, description||null, amount !== undefined ? amount : null, date||null, reference||null, req.params.id, req.user.club_id]
     );
     const [rows] = await db.query('SELECT * FROM finances WHERE id=? AND club_id=?', [req.params.id, req.user.club_id]);
     if (!rows.length) return res.status(404).json({ message: 'Zapis nije pronađen' });

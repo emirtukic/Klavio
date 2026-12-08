@@ -288,9 +288,12 @@ async function load() {
     document.getElementById('billingCycleDisplay').textContent = price > 0
       ? (sub.billing_cycle === 'yearly' ? 'godišnje' : 'mjesečno') : '';
 
+    // Local calendar date (not UTC-sliced, which can land a day early) and
+    // compared against end-of-day, not midnight - the paid period still
+    // counts as remaining for all of its last day.
     const endDate  = sub.current_period_end;
-    const endStr   = endDate ? new Date(endDate).toISOString().slice(0,10) : null;
-    const daysLeft = endStr ? Math.ceil((new Date(endStr) - new Date()) / 86400000) : null;
+    const endLocal = endDate ? toDateInputValue(endDate) : null;
+    const daysLeft = endLocal ? Math.ceil((new Date(endLocal + 'T23:59:59') - new Date()) / 86400000) : null;
 
     document.getElementById('periodStart').textContent  = fmtDate(sub.current_period_start);
     document.getElementById('periodEnd').textContent    = fmtDate(sub.current_period_end);

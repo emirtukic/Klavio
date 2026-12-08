@@ -107,12 +107,14 @@ exports.register = async (req, res) => {
     return res.status(400).json({ message: 'Popunite sva obavezna polja' });
   if (password.length < 8)
     return res.status(400).json({ message: 'Lozinka mora imati najmanje 8 karaktera' });
+  const conn = await db.getConnection();
   try {
-    const [existing] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
-    if (existing.length) return res.status(400).json({ message: 'Email već postoji' });
+    await conn.beginTransaction();
+    const [existing] = await conn.query('SELECT id FROM users WHERE email = ?', [email]);
+    if (existing.length) { await conn.rollback(); return res.status(400).json({ message: 'Email već postoji' }); }
 
     const slug = club_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    const [clubResult] = await db.query(
+    const [clubResult] = await conn.query(
       'INSERT INTO clubs (name, slug, city, is_active) VALUES (?, ?, ?, 1)',
       [club_name, slug + '-' + Date.now(), club_city || null]
     );
@@ -122,17 +124,21 @@ exports.register = async (req, res) => {
     const verificationToken = crypto.randomBytes(32).toString('hex');
     const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    await db.query(
+    // club + admin user + starter subscription must all land together - a
+    // failure partway through (e.g. a concurrent signup winning the same
+    // email) used to leave a club row permanently orphaned with no admin.
+    await conn.query(
       "INSERT INTO users (name, email, password_hash, role, club_id, is_active, email_verified, verification_token, verification_expires, token_purpose) VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, 'verify')",
       [admin_name, email, password_hash, 'admin', clubId, verificationToken, verificationExpires]
     );
 
-    await db.query(
+    await conn.query(
       `INSERT INTO club_subscriptions (club_id, plan, status, price, billing_cycle)
        VALUES (?, 'starter', 'active', 0, 'monthly')
        ON DUPLICATE KEY UPDATE plan='starter', status='active'`,
       [clubId]
     );
+    await conn.commit();
 
     const appUrl = process.env.APP_URL || 'http://localhost:3000';
     const verifyLink = `${appUrl}/api/auth/verify-email?token=${verificationToken}`;
@@ -173,8 +179,11 @@ exports.register = async (req, res) => {
       email,
     });
   } catch (err) {
+    await conn.rollback();
     if (err.code === 'ER_DUP_ENTRY') return res.status(400).json({ message: 'Email već postoji' });
     res.status(500).json({ message: 'Server error' });
+  } finally {
+    conn.release();
   }
 };
 

@@ -243,6 +243,18 @@ function renderPlaceholders(text, vars) {
   });
 }
 
+// The email subject is a plain-text header, not HTML - escaping it the same
+// way as the body fields left literal "&amp;"/"&lt;" etc. in the recipient's
+// inbox for any substituted value containing &, <, >, ' or " (e.g. a ticket
+// title, opponent, or tournament name - all common real-world input).
+function renderPlaceholdersPlain(text, vars) {
+  if (!text) return text;
+  return text.replace(/\{\{(\w+)\}\}/g, (match, token) => {
+    const v = vars[token];
+    return v != null ? String(v) : match;
+  });
+}
+
 // Core renderer every email call site goes through. Returns
 // { enabled: false } if this template is turned off (caller should still
 // write any in-app notification row, just skip the sendMail call), otherwise
@@ -254,7 +266,7 @@ async function renderEmail(key, vars = {}, detailRows = null) {
 
   const branding = await getBranding();
 
-  const subject = renderPlaceholders(tpl.subject, vars);
+  const subject = renderPlaceholdersPlain(tpl.subject, vars);
   const heading = renderPlaceholders(tpl.heading, vars);
   const introText = tpl.intro_text ? renderPlaceholders(tpl.intro_text, vars).replace(/\n/g, '<br>') : null;
   const secondaryNote = tpl.secondary_note ? renderPlaceholders(tpl.secondary_note, vars) : null;

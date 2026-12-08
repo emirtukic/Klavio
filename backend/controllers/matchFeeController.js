@@ -78,7 +78,7 @@ exports.update = async (req, res) => {
            notes     = COALESCE(?, notes),
            amount    = COALESCE(?, amount)
        WHERE id = ? AND club_id = ?`,
-      [status || null, paid_date || null, notes !== undefined ? notes : null, amount || null, req.params.id, req.user.club_id]
+      [status || null, paid_date || null, notes !== undefined ? notes : null, amount !== undefined ? amount : null, req.params.id, req.user.club_id]
     );
     const [rows] = await db.query('SELECT * FROM match_fees WHERE id = ? AND club_id = ?', [req.params.id, req.user.club_id]);
     if (!rows.length) return res.status(404).json({ message: 'Naknada nije pronađena' });

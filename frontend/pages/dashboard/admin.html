@@ -385,7 +385,7 @@
         apiGet('/stats/attendance').catch(() => [])
       ]);
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayStr();
 
       /* ── Stats ── */
       const activeMembers = members.filter(m => m.status === 'active').length;

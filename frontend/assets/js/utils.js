@@ -23,6 +23,14 @@ function toDateInputValue(d) {
   const y = dt.getFullYear(), m = String(dt.getMonth() + 1).padStart(2, '0'), day = String(dt.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
+// "Today" as YYYY-MM-DD using the browser's own local calendar date, not
+// `new Date().toISOString().slice(0,10)` (always UTC) - for roughly the first
+// 1-2h after local midnight that UTC date is still yesterday's, which is
+// wrong to compare against date-only fields (match_date, session_date, etc.)
+// that are naive local dates, same reasoning as toDateInputValue above.
+function todayStr() {
+  return toDateInputValue(new Date());
+}
 function statusBadge(status) {
   const map = {
     active: 'badge-active', inactive: 'badge-inactive', suspended: 'badge-suspended',

@@ -48,7 +48,7 @@ exports.createNotification = async (userId, clubId, title, message, type = 'info
       'INSERT INTO notifications (user_id, club_id, title, message, type, link) VALUES (?,?,?,?,?,?)',
       [userId, clubId, title, message, type, link]
     );
-  } catch (_) {}
+  } catch (err) { console.error('[notif] createNotification failed:', err.message); }
 };
 
 // Notify all club members/users

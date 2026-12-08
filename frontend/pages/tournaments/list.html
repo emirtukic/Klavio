@@ -48,7 +48,7 @@ setUserInfo(user); buildSidebar();
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('bs-BA') : '-'; }
 
 function statusBadge(t) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   const start = (t.date_start || '').slice(0, 10);
   const end = (t.date_end || '').slice(0, 10);
   if (today < start) return '<span class="badge bg-info-subtle text-info-emphasis">Nadolazeći</span>';

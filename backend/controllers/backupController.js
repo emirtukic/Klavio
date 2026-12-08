@@ -41,6 +41,27 @@ exports.exportJSON = async (req, res) => {
   }
 };
 
+// Every table here runs through this import with FOREIGN_KEY_CHECKS=0, and
+// forcing row.club_id only covers tables that actually have a club_id column
+// (training_attendance doesn't). Without this, a crafted backup file could
+// plant a row whose member_id/session_id/etc. points at another club's real
+// data - club_id alone doesn't stop that. Column -> table it must belong to.
+const FK_SCOPE = {
+  member_id: 'members', session_id: 'training_sessions', match_id: 'matches',
+  coach_id: 'coaches', selection_id: 'selections', created_by: 'users',
+  paid_by: 'users', author_id: 'users', uploaded_by: 'users',
+  assigned_to: 'members', assigned_by: 'coaches', user_id: 'users',
+};
+async function rowInClubScope(conn, row, clubId) {
+  for (const [col, table] of Object.entries(FK_SCOPE)) {
+    const val = row[col];
+    if (val === undefined || val === null) continue;
+    const [[hit]] = await conn.query(`SELECT 1 FROM ${table} WHERE id=? AND club_id=? LIMIT 1`, [val, clubId]);
+    if (!hit) return false;
+  }
+  return true;
+}
+
 exports.importBackup = async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'Nema fajla' });
   const clubId = req.user.club_id;
@@ -73,6 +94,7 @@ exports.importBackup = async (req, res) => {
           if (table !== 'member_availability' && 'club_id' in row) {
             row.club_id = clubId;
           }
+          if (!(await rowInClubScope(conn, row, clubId))) continue;
           const cols = Object.keys(row).filter(c => /^[a-zA-Z0-9_]+$/.test(c));
           const vals = cols.map(c => row[c]);
           const [result] = await conn.query(

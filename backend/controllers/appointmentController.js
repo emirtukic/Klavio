@@ -117,8 +117,8 @@ exports.create = async (req, res) => {
       memberId = m.id;
     }
     const [result] = await db.query(
-      'INSERT INTO appointments (coach_id, member_id, title, appointment_date, start_time, end_time, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [coach.id, memberId, title, appointment_date, start_time, end_time, notes]
+      'INSERT INTO appointments (club_id, coach_id, member_id, title, appointment_date, start_time, end_time, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [req.user.club_id, coach.id, memberId, title, appointment_date, start_time, end_time, notes]
     );
 
     notifyAppointmentCreated(result.insertId, req.user.role === 'member' ? 'member' : 'coach').catch(() => {});

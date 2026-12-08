@@ -86,7 +86,7 @@ exports.getSelectionStats = async (req, res) => {
       SELECT s.id, s.name,
         COUNT(DISTINCT m.id) AS member_count,
         COALESCE(SUM(CASE WHEN mf.status='paid'             THEN mf.amount ELSE 0 END), 0) AS collected,
-        COALESCE(SUM(CASE WHEN mf.status IN ('unpaid','overdue') THEN mf.amount ELSE 0 END), 0) AS outstanding
+        COALESCE(SUM(CASE WHEN mf.status != 'paid' THEN mf.amount ELSE 0 END), 0) AS outstanding
       FROM selections s
       LEFT JOIN members m  ON m.selection_id = s.id AND m.club_id = s.club_id
       LEFT JOIN membership_fees mf ON mf.member_id = m.id
@@ -107,7 +107,7 @@ exports.getTopDebtors = async (req, res) => {
       JOIN users u ON m.user_id = u.id
       LEFT JOIN selections sel ON m.selection_id = sel.id
       JOIN membership_fees mf ON mf.member_id = m.id
-      WHERE m.club_id = ? AND mf.status IN ('unpaid', 'overdue')
+      WHERE m.club_id = ? AND mf.status != 'paid'
       GROUP BY m.id ORDER BY total_owed DESC LIMIT 10
     `, [req.user.club_id]);
     res.json(rows);

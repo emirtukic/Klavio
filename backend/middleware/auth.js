@@ -59,8 +59,19 @@ module.exports = async (req, res, next) => {
       }
 
       if (club && club.plan && club.plan !== 'starter') {
+        // current_period_end is a DATE column - mysql2 returns it as a Date at
+        // midnight local time, so comparing it against the full current
+        // timestamp expires the club at 00:00 on its last paid day instead of
+        // at the end of it (a full day early), ~24h before the daily cron
+        // that flips it to 'overdue' using a pure date comparison. Compare
+        // calendar dates instead, so the subscription stays valid through
+        // the whole of its last paid day.
+        const toLocalDateStr = d => {
+          const x = new Date(d);
+          return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+        };
         const expired = club.sub_status === 'cancelled' ||
-          (club.current_period_end && new Date(club.current_period_end) < new Date());
+          (club.current_period_end && toLocalDateStr(club.current_period_end) < toLocalDateStr(new Date()));
         if (expired) {
           return res.status(403).json({
             code: 'SUBSCRIPTION_EXPIRED',

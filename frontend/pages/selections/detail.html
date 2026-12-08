@@ -398,7 +398,7 @@ function renderPregled() {
     }).join('');
   }
 
-  const today = new Date().toISOString().slice(0,10);
+  const today = todayStr();
   const upcoming = allTrainings.filter(t => (t.session_date||'').slice(0,10) >= today && t.status !== 'cancelled')
     .sort((a,b) => new Date(a.session_date) - new Date(b.session_date)).slice(0, 5);
   const tEl = document.getElementById('upcomingTrainingsList');
