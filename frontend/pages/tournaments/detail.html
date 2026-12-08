@@ -34,7 +34,8 @@
     <div class="page-header d-flex align-items-center gap-2">
       <a href="list.html" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
       <h4 class="mb-0" id="pageTitle">Turnir</h4>
-      <button class="btn btn-sm btn-outline-danger ms-auto d-none" id="deleteBtn" onclick="removeTournament()"><i class="bi bi-trash"></i> Obriši turnir</button>
+      <button class="btn btn-sm btn-outline-secondary ms-auto d-none" id="editBtn" onclick="openEdit()"><i class="bi bi-pencil"></i> Izmijeni</button>
+      <button class="btn btn-sm btn-outline-danger d-none" id="deleteBtn" onclick="removeTournament()"><i class="bi bi-trash"></i> Obriši turnir</button>
     </div>
 
     <div class="card mb-3"><div class="card-body" id="infoCard"></div></div>
@@ -107,6 +108,43 @@
       <div class="modal-footer">
         <button class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
         <button class="btn btn-primary" onclick="submitAddMatch()">Dodaj</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit tournament modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Izmijeni turnir</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">Naziv turnira *</label>
+            <input type="text" class="form-control" id="ed_name">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Mjesto</label>
+            <input type="text" class="form-control" id="ed_location">
+          </div>
+          <div class="col-6">
+            <label class="form-label">Period od *</label>
+            <input type="date" class="form-control" id="ed_date_start">
+          </div>
+          <div class="col-6">
+            <label class="form-label">Period do *</label>
+            <input type="date" class="form-control" id="ed_date_end">
+          </div>
+          <div class="col-6">
+            <label class="form-label">Iznos kotizacije (KM)</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="ed_entry_fee_amount" placeholder="opciono">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+        <button class="btn btn-primary" onclick="submitEdit()">Sačuvaj</button>
       </div>
     </div>
   </div>
@@ -201,6 +239,7 @@ async function load() {
 
     if (isStaff) {
       document.getElementById('deleteBtn').classList.remove('d-none');
+      document.getElementById('editBtn').classList.remove('d-none');
       document.getElementById('addMatchBtn').classList.remove('d-none');
       document.getElementById('inviteCard').classList.remove('d-none');
       document.getElementById('rsvpCard').classList.remove('d-none');
@@ -267,6 +306,32 @@ async function markPaid(feeId) {
   try {
     await apiPut('/tournaments/' + tournamentId + '/fees/' + feeId + '/pay', {});
     showToast('Kotizacija označena kao plaćena', 'success');
+    load();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+function openEdit() {
+  document.getElementById('ed_name').value = tournament.name || '';
+  document.getElementById('ed_location').value = tournament.location || '';
+  document.getElementById('ed_date_start').value = (tournament.date_start || '').slice(0, 10);
+  document.getElementById('ed_date_end').value = (tournament.date_end || '').slice(0, 10);
+  document.getElementById('ed_entry_fee_amount').value = tournament.entry_fee_amount || '';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal')).show();
+}
+
+async function submitEdit() {
+  const body = {
+    name: document.getElementById('ed_name').value.trim(),
+    location: document.getElementById('ed_location').value.trim(),
+    date_start: document.getElementById('ed_date_start').value,
+    date_end: document.getElementById('ed_date_end').value,
+    entry_fee_amount: document.getElementById('ed_entry_fee_amount').value || null,
+  };
+  if (!body.name || !body.date_start || !body.date_end) return showToast('Naziv i period su obavezni', 'error');
+  try {
+    await apiPut('/tournaments/' + tournamentId, body);
+    bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+    showToast('Turnir ažuriran', 'success');
     load();
   } catch (e) { showToast(e.message, 'error'); }
 }

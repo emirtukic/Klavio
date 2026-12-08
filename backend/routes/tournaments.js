@@ -16,6 +16,7 @@ router.get('/member/:memberId/fees', auth, requirePlan('pro'), ctrl.getMemberFee
 router.get('/',     ...staff, ctrl.getAll);
 router.get('/:id',  auth, ctrl.getOne); // open to members too - controller enforces they were invited
 router.post('/',    ...staff, log('create', 'Turnir'), ctrl.create);
+router.put('/:id',  ...staff, log('update', 'Turnir'), ctrl.update);
 router.post('/:id/matches', ...staff, log('create', 'Turnir'), ctrl.addMatch);
 router.delete('/:id/matches/:matchId', ...staff, log('delete', 'Turnir'), ctrl.removeMatch);
 router.post('/:id/invite', ...staff, log('update', 'Turnir'), ctrl.invite);

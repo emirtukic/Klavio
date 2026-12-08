@@ -205,6 +205,24 @@ exports.create = async (req, res) => {
   }
 };
 
+exports.update = async (req, res) => {
+  const { name, location, date_start, date_end, entry_fee_amount } = req.body;
+  try {
+    const [[tournament]] = await db.query('SELECT id FROM tournaments WHERE id=? AND club_id=?', [req.params.id, req.user.club_id]);
+    if (!tournament) return res.status(404).json({ message: 'Turnir nije pronađen' });
+    if (!(await tournamentInCoachScope(req, tournament.id))) return res.status(404).json({ message: 'Turnir nije pronađen' });
+
+    await db.query(
+      `UPDATE tournaments SET name=COALESCE(?,name), location=?, date_start=COALESCE(?,date_start), date_end=COALESCE(?,date_end), entry_fee_amount=? WHERE id=? AND club_id=?`,
+      [name || null, location || null, date_start || null, date_end || null, entry_fee_amount || null, tournament.id, req.user.club_id]
+    );
+    res.json({ message: 'Turnir ažuriran' });
+  } catch (err) {
+    console.error('Tournament update error:', err.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 exports.addMatch = async (req, res) => {
   const { selection_id, opponent, location, match_date, match_type, home_away, notes } = req.body;
   if (!opponent || !match_date) return res.status(400).json({ message: 'Protivnik i datum/vrijeme su obavezni' });
