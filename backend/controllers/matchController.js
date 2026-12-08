@@ -37,7 +37,10 @@ exports.getAll = async (req, res) => {
 
 exports.getOne = async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT * FROM matches WHERE id = ? AND club_id = ?', [req.params.id, req.user.club_id]);
+    const sel = selScope(req);
+    const params = [req.params.id, req.user.club_id];
+    if (sel.param) params.push(sel.param);
+    const [rows] = await db.query(`SELECT * FROM matches WHERE id = ? AND club_id = ?${sel.clause}`, params);
     if (!rows.length) return res.status(404).json({ message: 'Utakmica nije pronađena' });
     res.json(rows[0]);
   } catch (err) {
@@ -75,9 +78,11 @@ exports.create = async (req, res) => {
 exports.update = async (req, res) => {
   const { opponent, location, match_date, match_type, home_away, result, goals_for, goals_against, notes } = req.body;
   const ids = req.user.selection_ids || [];
-  const coachClause = (req.user.role === 'coach' && ids.length) ? ' AND selection_id IN (?)' : '';
+  // A coach with no selection assigned yet must match nothing, not everything -
+  // an empty IN (?) clause would otherwise be omitted and leave them unrestricted.
+  const coachClause = req.user.role === 'coach' ? (ids.length ? ' AND selection_id IN (?)' : ' AND 1=0') : '';
   const params = [opponent, location, match_date, match_type, home_away, result, goals_for, goals_against, notes, req.params.id, req.user.club_id];
-  if (coachClause) params.push(ids);
+  if (ids.length && req.user.role === 'coach') params.push(ids);
   try {
     // A result can't exist for a match that hasn't been played yet.
     if (result != null && result !== 'pending') {
@@ -100,9 +105,9 @@ exports.update = async (req, res) => {
 
 exports.remove = async (req, res) => {
   const ids = req.user.selection_ids || [];
-  const coachClause = (req.user.role === 'coach' && ids.length) ? ' AND selection_id IN (?)' : '';
+  const coachClause = req.user.role === 'coach' ? (ids.length ? ' AND selection_id IN (?)' : ' AND 1=0') : '';
   const params = [req.params.id, req.user.club_id];
-  if (coachClause) params.push(ids);
+  if (ids.length && req.user.role === 'coach') params.push(ids);
   try {
     await db.query(`DELETE FROM matches WHERE id = ? AND club_id = ?${coachClause}`, params);
     res.json({ message: 'Utakmica obrisana' });

@@ -86,19 +86,39 @@ exports.getMyAppointments = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
-  const { coach_id, title, appointment_date, start_time, end_time, notes } = req.body;
+  const { title, appointment_date, start_time, end_time, notes } = req.body;
   try {
+    // coach_id/member_id are body-supplied and must be validated against the
+    // caller's own club (and, for a coach, their own selection) - otherwise
+    // any authenticated user could book an appointment for an arbitrary
+    // member/coach, including ones in a different club.
+    const [[coach]] = await db.query('SELECT id FROM coaches WHERE id = ? AND club_id = ?', [req.body.coach_id, req.user.club_id]);
+    if (!coach) return res.status(404).json({ message: 'Trener nije pronađen' });
+
     let memberId;
     if (req.user.role === 'member') {
       const [members] = await db.query('SELECT id FROM members WHERE user_id = ? AND club_id = ?', [req.user.id, req.user.club_id]);
       if (!members.length) return res.status(403).json({ message: 'Profil člana nije pronađen' });
       memberId = members[0].id;
+    } else if (req.user.role === 'coach') {
+      const ids = req.user.selection_ids || [];
+      const [[m]] = ids.length
+        ? await db.query(
+            `SELECT m.id FROM members m WHERE m.id = ? AND m.club_id = ?
+             AND EXISTS (SELECT 1 FROM member_selections ms WHERE ms.member_id = m.id AND ms.selection_id IN (?))`,
+            [req.body.member_id, req.user.club_id, ids]
+          )
+        : [undefined];
+      if (!m) return res.status(404).json({ message: 'Član nije pronađen' });
+      memberId = m.id;
     } else {
-      memberId = req.body.member_id;
+      const [[m]] = await db.query('SELECT id FROM members WHERE id = ? AND club_id = ?', [req.body.member_id, req.user.club_id]);
+      if (!m) return res.status(404).json({ message: 'Član nije pronađen' });
+      memberId = m.id;
     }
     const [result] = await db.query(
       'INSERT INTO appointments (coach_id, member_id, title, appointment_date, start_time, end_time, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [coach_id, memberId, title, appointment_date, start_time, end_time, notes]
+      [coach.id, memberId, title, appointment_date, start_time, end_time, notes]
     );
 
     notifyAppointmentCreated(result.insertId, req.user.role === 'member' ? 'member' : 'coach').catch(() => {});

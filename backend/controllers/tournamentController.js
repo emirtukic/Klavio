@@ -150,6 +150,17 @@ exports.getMemberFees = async (req, res) => {
     const memberId = req.params.memberId;
     const [[member]] = await db.query('SELECT id FROM members WHERE id=? AND club_id=?', [memberId, req.user.club_id]);
     if (!member) return res.status(404).json({ message: 'Član nije pronađen' });
+    if (req.user.role === 'member') {
+      const [[self]] = await db.query('SELECT id FROM members WHERE user_id=? AND club_id=?', [req.user.id, req.user.club_id]);
+      if (!self || self.id != memberId) return res.status(403).json({ message: 'Nedozvoljen pristup' });
+    }
+    if (req.user.role === 'coach') {
+      const ids = req.user.selection_ids || [];
+      const [inScope] = ids.length
+        ? await db.query('SELECT 1 FROM member_selections WHERE member_id=? AND selection_id IN (?) LIMIT 1', [memberId, ids])
+        : [[]];
+      if (!inScope.length) return res.status(404).json({ message: 'Član nije pronađen' });
+    }
     const [rows] = await db.query(`
       SELECT tef.id, tef.tournament_id, t.name as tournament_name, t.date_start,
         tef.amount, tef.status, tef.paid_date
@@ -259,9 +270,15 @@ exports.invite = async (req, res) => {
       [tournament.id]
     );
 
+    // A coach may only invite members of their own selection(s), even if the
+    // tournament itself (checked above) spans a selection they do belong to.
+    const coachIds = req.user.role === 'coach' ? (req.user.selection_ids || []) : null;
+    const coachFilter = coachIds ? ' AND EXISTS (SELECT 1 FROM member_selections ms WHERE ms.member_id=m.id AND ms.selection_id IN (?))' : '';
+    const memberParams = [ids, req.user.club_id];
+    if (coachIds) memberParams.push(coachIds.length ? coachIds : [0]);
     const [members] = await db.query(
-      'SELECT m.id, u.id as user_id, u.name, u.email FROM members m JOIN users u ON m.user_id=u.id WHERE m.id IN (?) AND m.club_id=?',
-      [ids, req.user.club_id]
+      `SELECT m.id, u.id as user_id, u.name, u.email FROM members m JOIN users u ON m.user_id=u.id WHERE m.id IN (?) AND m.club_id=?${coachFilter}`,
+      memberParams
     );
 
     for (const m of members) {

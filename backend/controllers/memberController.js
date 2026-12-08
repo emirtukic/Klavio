@@ -50,13 +50,16 @@ exports.getAll = async (req, res) => {
 
 exports.getOne = async (req, res) => {
   try {
+    const sel = selScopeWhere(req, 'm');
+    const params = [req.params.id, req.user.club_id];
+    if (sel.param) params.push(sel.param);
     const [rows] = await db.query(`
       SELECT m.*, u.name, u.email, u.is_active, u.email_verified,
         (SELECT GROUP_CONCAT(ms.selection_id) FROM member_selections ms WHERE ms.member_id=m.id) as selection_ids,
         (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') FROM member_selections ms JOIN selections s ON s.id=ms.selection_id WHERE ms.member_id=m.id) as selection_names
       FROM members m JOIN users u ON m.user_id = u.id
-      WHERE m.id = ? AND m.club_id = ?
-    `, [req.params.id, req.user.club_id]);
+      WHERE m.id = ? AND m.club_id = ?${sel.clause}
+    `, params);
     if (!rows.length) return res.status(404).json({ message: 'Član nije pronađen' });
 
     const [fees] = await db.query(

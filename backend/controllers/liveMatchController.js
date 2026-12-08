@@ -27,6 +27,18 @@ async function fetchEvents(matchId) {
   return rows;
 }
 
+// A coach/member may only view or manage a live match in one of their own
+// selections - club_id alone isn't enough scope (unlike /active, none of
+// the single-match routes below filtered on selection_id at all).
+async function matchInScope(req, matchId) {
+  const { role, selection_ids } = req.user;
+  if (role !== 'coach' && role !== 'member') return true;
+  const ids = selection_ids || [];
+  if (!ids.length) return false;
+  const [[match]] = await db.query('SELECT selection_id FROM matches WHERE id=? AND club_id=?', [matchId, req.user.club_id]);
+  return !!match && ids.includes(match.selection_id);
+}
+
 /* ─── GET /api/live-match/active ──────────────────────────────────── */
 async function getActive(req, res) {
   try {
@@ -70,6 +82,7 @@ async function getState(req, res) {
       FROM matches m LEFT JOIN selections s ON s.id = m.selection_id
       WHERE m.id = ? AND m.club_id = ?`, [matchId, club_id]);
     if (!match) return res.status(404).json({ message: 'Utakmica nije pronađena' });
+    if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Utakmica nije pronađena' });
 
     const events  = await fetchEvents(matchId);
     const players = await loadPlayers(matchId, match.selection_id, club_id);
@@ -86,6 +99,7 @@ async function stream(req, res) {
   const [[match]] = await db.query(
     `SELECT id, status FROM matches WHERE id = ? AND club_id = ?`, [matchId, club_id]);
   if (!match) return res.status(404).json({ message: 'Not found' });
+  if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
 
   res.setHeader('Content-Type',  'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -121,6 +135,7 @@ async function startMatch(req, res) {
     const [[m]] = await db.query(
       `SELECT * FROM matches WHERE id = ? AND club_id = ?`, [matchId, club_id]);
     if (!m) return res.status(404).json({ message: 'Utakmica nije pronađena' });
+    if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Utakmica nije pronađena' });
     if (m.status !== 'scheduled')
       return res.status(400).json({ message: 'Utakmica je već aktivna ili završena' });
 
@@ -143,6 +158,7 @@ async function pauseMatch(req, res) {
     const [[m]] = await db.query(
       `SELECT * FROM matches WHERE id=? AND club_id=?`, [matchId, club_id]);
     if (!m) return res.status(404).json({ message: 'Not found' });
+    if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
 
     await db.query(`UPDATE matches SET status='paused' WHERE id=?`, [matchId]);
 
@@ -163,6 +179,7 @@ async function resumeMatch(req, res) {
   try {
     const { matchId } = req.params;
     const { club_id } = req.user;
+    if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
     await db.query(`UPDATE matches SET status='live' WHERE id=? AND club_id=?`, [matchId, club_id]);
     sse.broadcast(matchId, { type: 'resumed' });
     res.json({ ok: true });
@@ -214,6 +231,7 @@ async function endMatch(req, res) {
     const { club_id } = req.user;
     const minute = req.body.minute || 90;
 
+    if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
     const outcome = await finishMatch(matchId, club_id, minute);
     if (!outcome) return res.status(404).json({ message: 'Not found' });
 
@@ -263,6 +281,7 @@ async function addEvent(req, res) {
     const [[m]] = await db.query(
       `SELECT * FROM matches WHERE id=? AND club_id=?`, [matchId, club_id]);
     if (!m) return res.status(404).json({ message: 'Not found' });
+    if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
     if (!['live','paused'].includes(m.status))
       return res.status(400).json({ message: 'Utakmica nije aktivna' });
 
@@ -315,6 +334,7 @@ async function deleteEvent(req, res) {
     const { club_id } = req.user;
 
     if (!(await assertClubOwned('matches', matchId, club_id))) return res.status(404).json({ message: 'Not found' });
+    if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
 
     await db.query(
       `DELETE FROM match_events WHERE id=? AND match_id=?`, [eventId, matchId]);

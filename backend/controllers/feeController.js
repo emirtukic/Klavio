@@ -83,6 +83,7 @@ exports.getMemberFees = async (req, res) => {
       const [[m]] = await db.query('SELECT id FROM members WHERE user_id=? AND club_id=?', [req.user.id, req.user.club_id]);
       if (!m || m.id != req.params.memberId) return res.status(403).json({ message: 'Nedozvoljen pristup' });
     }
+    if (!(await memberInCoachScope(req, req.params.memberId))) return res.status(403).json({ message: 'Nedozvoljen pristup' });
     const [rows] = await db.query(
       'SELECT * FROM membership_fees WHERE member_id = ? ORDER BY period_start DESC',
       [req.params.memberId]
