@@ -120,6 +120,9 @@ exports.getStandings = async (req, res) => {
   try {
     const type = ['league', 'cup', 'friendly'].includes(req.query.type) ? req.query.type : null;
     const typeClause = type ? ' AND m.match_type = ?' : '';
+    const year = /^\d{4}$/.test(req.query.year) ? req.query.year : null;
+    const yearClause = year ? ' AND YEAR(m.match_date) = ?' : '';
+    const joinParams = [...(type ? [type] : []), ...(year ? [year] : [])];
     const [rows] = await db.query(`
       SELECT
         s.id, s.name, s.description,
@@ -130,10 +133,10 @@ exports.getStandings = async (req, res) => {
         COALESCE(SUM(CASE WHEN m.result IN ('win','draw','loss') THEN m.goals_for   ELSE 0 END), 0) as gf,
         COALESCE(SUM(CASE WHEN m.result IN ('win','draw','loss') THEN m.goals_against ELSE 0 END), 0) as ga
       FROM selections s
-      LEFT JOIN matches m ON m.selection_id = s.id AND m.club_id = s.club_id${typeClause}
+      LEFT JOIN matches m ON m.selection_id = s.id AND m.club_id = s.club_id${typeClause}${yearClause}
       WHERE s.club_id = ?
       GROUP BY s.id, s.name, s.description
-    `, type ? [type, req.user.club_id] : [req.user.club_id]);
+    `, [...joinParams, req.user.club_id]);
 
     const table = rows.map(r => ({
       ...r,

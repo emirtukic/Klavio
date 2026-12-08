@@ -113,6 +113,10 @@
               <button class="mf-btn" onclick="setType(this,'friendly')">Prijateljske</button>
             </div>
           </div>
+          <div>
+            <div class="text-muted fw-semibold mb-1" style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em">Sezona</div>
+            <div class="match-type-filter" id="seasonFilter"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -139,9 +143,21 @@ let allSelections  = [];
 let allMatches     = [];
 let standingsBySel = {}; // selection id -> { played, wins, draws, losses, gf, ga, points } from the backend
 let currentType    = '';
+let currentYear    = String(new Date().getFullYear());
+
+function buildSeasonFilter() {
+  const cur = new Date().getFullYear();
+  const box = document.getElementById('seasonFilter');
+  let html = `<button class="mf-btn ${currentYear==='' ? 'active' : ''}" onclick="setYear(this,'')">Sve</button>`;
+  for (let y = cur; y >= cur - 4; y--) {
+    html += `<button class="mf-btn ${currentYear===String(y) ? 'active' : ''}" onclick="setYear(this,'${y}')">${y}</button>`;
+  }
+  box.innerHTML = html;
+}
 
 async function load() {
   try {
+    buildSeasonFilter();
     const [selections, matches] = await Promise.all([
       apiGet('/selections'),
       apiGet('/matches')
@@ -162,7 +178,10 @@ async function load() {
 // from the "official" numbers - only the form guide/recent/upcoming lists
 // below still need the raw match list, which the backend summary doesn't carry.
 async function loadStandings() {
-  const qs = currentType ? '?type=' + currentType : '';
+  const params = [];
+  if (currentType) params.push('type=' + currentType);
+  if (currentYear) params.push('year=' + currentYear);
+  const qs = params.length ? '?' + params.join('&') : '';
   const rows = await apiGet('/matches/standings' + qs).catch(() => []);
   standingsBySel = {};
   rows.forEach(r => { standingsBySel[r.id] = r; });
@@ -170,7 +189,15 @@ async function loadStandings() {
 
 async function setType(btn, type) {
   currentType = type;
-  document.querySelectorAll('.mf-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#typeFilter .mf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  await loadStandings();
+  render();
+}
+
+async function setYear(btn, year) {
+  currentYear = year;
+  document.querySelectorAll('#seasonFilter .mf-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   await loadStandings();
   render();
@@ -188,7 +215,8 @@ function render() {
     // All matches for this selection, filtered by type
     const matches = allMatches.filter(m =>
       m.selection_id === sel.id &&
-      (!currentType || m.match_type === currentType)
+      (!currentType || m.match_type === currentType) &&
+      (!currentYear || String(new Date(m.match_date).getFullYear()) === currentYear)
     ).sort((a, b) => new Date(b.match_date) - new Date(a.match_date));
 
     const played = matches.filter(m => m.result && m.result !== 'pending');
