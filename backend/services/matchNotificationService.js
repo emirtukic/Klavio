@@ -22,6 +22,19 @@ function fmtDate(dt) {
   });
 }
 
+// match_date is stored as a naive Sarajevo wall-clock value (no timezone
+// conversion on insert), but the DB server's own clock (NOW()/CURDATE()) is
+// UTC - comparing match_date straight against those fires reminders 1-2h
+// off depending on DST. Node's local Date getters already reflect
+// Europe/Sarajevo (process.env.TZ, set at the top of server.js), so build
+// the "now" boundary here and bind it in, instead of letting MySQL use its
+// own clock for it.
+function sarajevoNow() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 async function insertNotif(userId, clubId, title, message, type, link) {
   await db.query(
     'INSERT INTO notifications (user_id, club_id, title, message, type, link) VALUES (?,?,?,?,?,?)',
@@ -123,8 +136,8 @@ exports.sendDayBeforeReminders = async () => {
       SELECT m.*, s.name AS selection_name
       FROM matches m
       LEFT JOIN selections s ON m.selection_id = s.id
-      WHERE DATE(m.match_date) = DATE_ADD(CURDATE(), INTERVAL 1 DAY)
-    `);
+      WHERE DATE(m.match_date) = DATE_ADD(DATE(?), INTERVAL 1 DAY)
+    `, [sarajevoNow()]);
 
     let sent = 0;
 
@@ -285,10 +298,10 @@ exports.checkLineupReminders = async () => {
     const [matches] = await db.query(`
       SELECT m.* FROM matches m
       WHERE m.lineup_reminder_sent = 0
-        AND m.match_date > NOW()
-        AND m.match_date <= DATE_ADD(NOW(), INTERVAL 2 HOUR)
+        AND m.match_date > ?
+        AND m.match_date <= DATE_ADD(?, INTERVAL 2 HOUR)
         AND NOT EXISTS (SELECT 1 FROM match_lineup ml WHERE ml.match_id = m.id)
-    `);
+    `, [sarajevoNow(), sarajevoNow()]);
     for (const match of matches) {
       await notifyMatchTask(match, {
         key: 'lineup_reminder',
@@ -315,8 +328,8 @@ exports.checkResultReminders = async () => {
       SELECT m.* FROM matches m
       WHERE m.result_reminder_2h_sent = 0
         AND m.result = 'pending'
-        AND m.match_date <= DATE_SUB(NOW(), INTERVAL 2 HOUR)
-    `);
+        AND m.match_date <= DATE_SUB(?, INTERVAL 2 HOUR)
+    `, [sarajevoNow()]);
     for (const match of due2h) {
       await notifyMatchTask(match, {
         key: 'result_reminder_2h',
@@ -332,8 +345,8 @@ exports.checkResultReminders = async () => {
       SELECT m.* FROM matches m
       WHERE m.result_reminder_1d_sent = 0
         AND m.result = 'pending'
-        AND m.match_date <= DATE_SUB(NOW(), INTERVAL 1 DAY)
-    `);
+        AND m.match_date <= DATE_SUB(?, INTERVAL 1 DAY)
+    `, [sarajevoNow()]);
     for (const match of due1d) {
       await notifyMatchTask(match, {
         key: 'result_reminder_1d',

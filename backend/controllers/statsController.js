@@ -20,7 +20,7 @@ exports.getPlayerStats = async (req, res) => {
     const [rows] = await db.query(`
       SELECT ps.*, m.match_date, m.opponent, m.result, m.goals_for, m.goals_against
       FROM player_stats ps JOIN matches m ON ps.match_id = m.id
-      WHERE ps.member_id = ? AND ps.club_id = ?
+      WHERE ps.member_id = ? AND ps.club_id = ? AND m.result != 'pending'
       ORDER BY m.match_date DESC
     `, [memberId, req.user.club_id]);
     // Conceded/clean-sheet only make sense for a goalkeeper, but they're
