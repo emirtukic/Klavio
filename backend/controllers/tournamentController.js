@@ -289,7 +289,7 @@ exports.invite = async (req, res) => {
       const newlyInvited = availResult.affectedRows > 0;
 
       let feeCreated = false;
-      if (tournament.entry_fee_amount) {
+      if (Number(tournament.entry_fee_amount) > 0) {
         const [feeResult] = await db.query(
           'INSERT IGNORE INTO tournament_entry_fees (tournament_id, member_id, amount) VALUES (?,?,?)',
           [tournament.id, m.id, tournament.entry_fee_amount]
