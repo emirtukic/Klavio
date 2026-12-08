@@ -181,6 +181,15 @@ const DEFAULTS = {
     button_label: 'Pogledaj turnir',
     enabled: 1, always_send: 0,
   },
+  subscription_overdue: {
+    subject: 'Pretplata kluba {{klub}} je istekla',
+    heading: 'Pretplata je istekla',
+    intro_text: 'Pozdrav {{ime}}, pretplata kluba {{klub}} je istekla ({{datum}}) i status je promijenjen u "zakašnjelo".',
+    secondary_note: 'Obnovite pretplatu da izbjegnete prekid rada kluba na platformi.',
+    info_title: null, info_body: null,
+    button_label: 'Pogledaj pretplatu',
+    enabled: 1, always_send: 1,
+  },
 };
 
 const TEMPLATE_KEYS = Object.keys(DEFAULTS);
@@ -208,6 +217,7 @@ const SAMPLE_VARS = {
   tournament_invite: { ime: 'Emir', turnir: 'Ljetni kup 2026', selekcija: 'Kadeti', datum_od: '10.07.2026.', datum_do: '12.07.2026.', lokacija: 'Gradski stadion' },
   tournament_fee_created: { turnir: 'Ljetni kup 2026', iznos: '20' },
   tournament_fee_paid: { turnir: 'Ljetni kup 2026', iznos: '20' },
+  subscription_overdue: { ime: 'Emir', klub: 'FK Test', datum: '01.12.2026.' },
 };
 
 // Sample detail-rows per key, for the test-send preview only - mirrors what
@@ -220,6 +230,7 @@ const SAMPLE_ROWS = {
   match_created: [['Protivnik', 'Hajduk'], ['Datum', '24.12.2026. 18:00'], ['Lokacija', 'Gradski stadion']],
   training_created: [['Selekcija', 'Kadeti'], ['Naziv', 'Večernji trening'], ['Datum i vrijeme', '24.12.2026. 18:00'], ['Lokacija', 'Teren 1'], ['Opis', 'Taktički trening']],
   appointment_created: [['Naziv', 'Individualni trening'], ['Datum i vrijeme', '24.12.2026. 17:00'], ['Napomena', 'Donijeti opremu']],
+  subscription_overdue: [['Klub', 'FK Test'], ['Datum isteka', '01.12.2026.']],
 };
 
 async function getBranding() {

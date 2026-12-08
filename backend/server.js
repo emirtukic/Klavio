@@ -113,19 +113,24 @@ cron.schedule('0 8 * * *', async () => {
 });
 
 // Daily midnight - mark expired subscriptions as overdue
+const { notifyOverdueSubscriptions } = require('./services/subscriptionNotificationService');
 cron.schedule('0 0 * * *', async () => {
   if (!(await claimCronRun('subscription_expiry', todayKey()))) return;
   try {
-    const [result] = await db.query(`
-      UPDATE club_subscriptions
-      SET status = 'overdue'
+    const [due] = await db.query(`
+      SELECT club_id FROM club_subscriptions
       WHERE status = 'active'
         AND plan != 'starter'
         AND current_period_end IS NOT NULL
         AND current_period_end < CURDATE()
     `);
-    if (result.affectedRows > 0)
-      console.log(`[cron] Marked ${result.affectedRows} subscription(s) as overdue.`);
+    if (due.length) {
+      const clubIds = due.map(r => r.club_id);
+      await db.query(`UPDATE club_subscriptions SET status = 'overdue' WHERE club_id IN (?)`, [clubIds]);
+      console.log(`[cron] Marked ${clubIds.length} subscription(s) as overdue.`);
+      notifyOverdueSubscriptions(clubIds).catch(err =>
+        console.error('[cron] Subscription overdue notification failed:', err.message));
+    }
   } catch (err) {
     console.error('[cron] Subscription expiry check failed:', err.message);
   }
