@@ -7,6 +7,12 @@ module.exports = async (req, res, next) => {
   try {
     req.user = jwt.verify(token, process.env.JWT_SECRET);
 
+    // A deactivated account's existing token must stop working immediately,
+    // not just block future logins - otherwise a token issued before
+    // deactivation keeps full access until it naturally expires.
+    const [[userRow]] = await db.query('SELECT is_active FROM users WHERE id = ?', [req.user.id]);
+    if (!userRow || !userRow.is_active) return res.status(401).json({ message: 'Nalog je deaktiviran' });
+
     // Always fetch current selection_id from DB so reassignments take effect immediately
     if (req.user.club_id && (req.user.role === 'coach' || req.user.role === 'member')) {
       const table = req.user.role === 'coach' ? 'coaches' : 'members';

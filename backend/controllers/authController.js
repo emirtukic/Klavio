@@ -226,6 +226,13 @@ exports.createUser = async (req, res) => {
   const club_id = req.user.role === 'super_admin' ? (req.body.club_id || null) : req.user.club_id;
   if (!name || !email || !role)
     return res.status(400).json({ message: 'Popunite sva obavezna polja' });
+  // A club admin may only grant roles within their own club (admin/coach/member) -
+  // never super_admin, which would hand out platform-wide access.
+  const allowedRoles = req.user.role === 'super_admin'
+    ? ['super_admin', 'admin', 'coach', 'member']
+    : ['admin', 'coach', 'member'];
+  if (!allowedRoles.includes(role))
+    return res.status(403).json({ message: 'Nemate ovlaštenje da dodijelite tu ulogu' });
   try {
     const placeholder = crypto.randomBytes(32).toString('hex');
     const password_hash = await bcrypt.hash(placeholder, 10);
