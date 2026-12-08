@@ -32,7 +32,7 @@ async function notifyFeeEvent(memberId, clubId, amount, kind, dateStr) {
       try {
         const r = await renderEmail(key, vars, rows);
         if (r.enabled) await sendMail({ to: m.email, subject: r.subject, html: r.html });
-      } catch (_) {}
+      } catch (err) { console.error(`[mail] ${key} failed:`, err.message); }
     }
   } catch (err) {
     console.error('[notif] notifyFeeEvent error:', err.message);
@@ -263,14 +263,17 @@ exports.markPaid = async (req, res) => {
     if (!fee) return res.status(404).json({ message: 'Članarina nije pronađena' });
     if (!(await memberInCoachScope(req, fee.member_id))) return res.status(404).json({ message: 'Članarina nije pronađena' });
 
-    await db.query(
+    // Guarding on status != 'paid' makes this atomic - a fast double-click
+    // firing two requests at once will only let one of them actually flip
+    // the row, so only that one runs the income/notification side-effects.
+    const [result] = await db.query(
       `UPDATE membership_fees mf JOIN members m ON mf.member_id = m.id
        SET mf.status='paid', mf.paid_date=CURDATE(), mf.payment_method=?, mf.paid_by=?
-       WHERE mf.id=? AND m.club_id=?`,
+       WHERE mf.id=? AND m.club_id=? AND mf.status != 'paid'`,
       [payment_method || 'cash', req.user.id, req.params.id, req.user.club_id]
     );
 
-    if (fee && fee.status !== 'paid') {
+    if (result.affectedRows > 0) {
       const today = new Date().toISOString().slice(0, 10);
       await autoAddIncome(fee, today, req.user.id);
       notifyFeeEvent(fee.member_id, fee.club_id, fee.amount, 'paid', new Date(today).toLocaleDateString('bs-BA')).catch(() => {});
@@ -307,22 +310,22 @@ exports.reassignPaidBy = async (req, res) => {
 };
 
 async function autoAddIncome(fee, date, userId) {
-  // Avoid duplicates - skip if a finance entry already references this fee
-  const [exists] = await db.query(
-    "SELECT id FROM finances WHERE club_id = ? AND reference = ? LIMIT 1",
-    [fee.club_id, `CLN-${fee.id}`]
-  );
-  if (exists.length > 0) return;
-
   const periodStr = fee.period_start
     ? new Date(fee.period_start).toISOString().slice(0, 7)
     : null;
   const description = `Članarina - ${fee.member_name || 'član'}${periodStr ? ` (${periodStr})` : ''}`;
 
-  await db.query(
-    'INSERT INTO finances (club_id, type, category, description, amount, date, reference, created_by) VALUES (?,?,?,?,?,?,?,?)',
-    [fee.club_id, 'income', 'Članarine', description, fee.amount, date, `CLN-${fee.id}`, userId]
-  );
+  try {
+    await db.query(
+      'INSERT INTO finances (club_id, type, category, description, amount, date, reference, created_by) VALUES (?,?,?,?,?,?,?,?)',
+      [fee.club_id, 'income', 'Članarine', description, fee.amount, date, `CLN-${fee.id}`, userId]
+    );
+  } catch (err) {
+    // A concurrent call (e.g. a fast double-click on "Označi plaćeno")
+    // already inserted this fee's entry - the unique (club_id, reference)
+    // index is the real guard, this just means we lost the race, not an error.
+    if (err.code !== 'ER_DUP_ENTRY') throw err;
+  }
 }
 
 exports.remove = async (req, res) => {

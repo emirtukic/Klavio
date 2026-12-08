@@ -210,7 +210,8 @@ CREATE TABLE IF NOT EXISTS finances (
   created_by INT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
-  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE KEY uniq_finances_club_reference (club_id, reference)
 );
 
 CREATE TABLE IF NOT EXISTS notifications (

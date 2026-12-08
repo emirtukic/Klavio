@@ -159,6 +159,8 @@ async function pauseMatch(req, res) {
       `SELECT * FROM matches WHERE id=? AND club_id=?`, [matchId, club_id]);
     if (!m) return res.status(404).json({ message: 'Not found' });
     if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
+    if (m.status !== 'live')
+      return res.status(400).json({ message: 'Utakmica nije u toku' });
 
     await db.query(`UPDATE matches SET status='paused' WHERE id=?`, [matchId]);
 
@@ -180,6 +182,12 @@ async function resumeMatch(req, res) {
     const { matchId } = req.params;
     const { club_id } = req.user;
     if (!(await matchInScope(req, matchId))) return res.status(404).json({ message: 'Not found' });
+
+    const [[m]] = await db.query(`SELECT status FROM matches WHERE id=? AND club_id=?`, [matchId, club_id]);
+    if (!m) return res.status(404).json({ message: 'Not found' });
+    if (m.status !== 'paused')
+      return res.status(400).json({ message: 'Utakmica nije pauzirana' });
+
     await db.query(`UPDATE matches SET status='live' WHERE id=? AND club_id=?`, [matchId, club_id]);
     sse.broadcast(matchId, { type: 'resumed' });
     res.json({ ok: true });

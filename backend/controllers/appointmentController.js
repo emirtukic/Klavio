@@ -37,7 +37,7 @@ async function notifyAppointmentCreated(appointmentId, creatorSide) {
       try {
         const r = await renderEmail('appointment_created', { naziv: appt.title, osoba: recipient.otherName, datum: when, napomena: appt.notes || '', __link: `${APP_URL}${link}` }, rows);
         if (r.enabled) await sendMail({ to: recipient.email, subject: r.subject, html: r.html });
-      } catch (_) {}
+      } catch (err) { console.error('[mail] appointment_created failed:', err.message); }
     }
   } catch (err) {
     console.error('[notif] notifyAppointmentCreated error:', err.message);

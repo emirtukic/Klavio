@@ -74,6 +74,8 @@ exports.getOne = async (req, res) => {
 
 exports.create = async (req, res) => {
   const { name, email, phone, date_of_birth, address, membership_number, join_date, position, jersey_number, selection_id, selection_ids } = req.body;
+  if (!name?.trim() || !email?.trim())
+    return res.status(400).json({ message: 'Ime i email su obavezni' });
   const club_id = req.user.club_id;
   // Picking several selections on the create form assigns the member to all
   // of them at once; selection_id (the first/primary one) still populates
@@ -182,6 +184,10 @@ exports.resendInvite = async (req, res) => {
 
 exports.update = async (req, res) => {
   const { name, email, phone, date_of_birth, address, status, is_active, position, jersey_number, selection_id, membership_number, join_date } = req.body;
+  // COALESCE only falls back to the existing value for a missing (null) param -
+  // an explicitly blank name/email would otherwise overwrite the real one.
+  if ((name !== undefined && !name?.trim()) || (email !== undefined && !email?.trim()))
+    return res.status(400).json({ message: 'Ime i email ne mogu biti prazni' });
   // A coach never reassigns which selection a member belongs to - only admins
   // send selection_id, so its key is simply absent from a coach's request.
   // Distinguish "key absent" (leave untouched) from "key present" (set/clear)

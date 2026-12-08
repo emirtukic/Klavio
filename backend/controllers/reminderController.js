@@ -26,7 +26,7 @@ async function sendReminderEmail(toEmail, name, clubName, amount, dueDateStr, is
     const r = await renderEmail(key, { ime: name, klub: clubName, iznos: amountStr, rok: dueDateStr, __link: `${APP_URL}/pages/my-fees/index.html` },
       [['Iznos', `${amountStr} KM`], ['Rok uplate', dueDateStr]]);
     if (r.enabled) await sendMail({ to: toEmail, subject: r.subject, html: r.html });
-  } catch (_) {}
+  } catch (err) { console.error(`[mail] ${isOverdue ? 'fee_reminder_overdue' : 'fee_reminder_upcoming'} failed:`, err.message); }
 }
 
 exports.sendFeeReminder = async (req, res) => {

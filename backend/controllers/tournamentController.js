@@ -312,7 +312,7 @@ exports.invite = async (req, res) => {
             lokacija: tournament.location || '-', __link: `${APP_URL}${link}`,
           });
           if (r.enabled) await sendMail({ to: m.email, subject: r.subject, html: r.html });
-        } catch (_) {}
+        } catch (err) { console.error('[mail] tournament_invite failed:', err.message); }
       }
 
       if (feeCreated) {
@@ -323,7 +323,7 @@ exports.invite = async (req, res) => {
           try {
             const r = await renderEmail('tournament_fee_created', { turnir: tournament.name, iznos: tournament.entry_fee_amount, __link: `${APP_URL}${link}` });
             if (r.enabled) await sendMail({ to: m.email, subject: r.subject, html: r.html });
-          } catch (_) {}
+          } catch (err) { console.error('[mail] tournament_fee_created failed:', err.message); }
         }
       }
     }
@@ -336,16 +336,17 @@ exports.invite = async (req, res) => {
 };
 
 async function autoAddTournamentIncome(fee, tournamentName, date, userId, clubId) {
-  const [exists] = await db.query(
-    'SELECT id FROM finances WHERE club_id=? AND reference=? LIMIT 1',
-    [clubId, `TRN-${fee.id}`]
-  );
-  if (exists.length > 0) return;
   const description = `Kotizacija - ${fee.member_name || 'član'} (${tournamentName})`;
-  await db.query(
-    'INSERT INTO finances (club_id, type, category, description, amount, date, reference, created_by) VALUES (?,?,?,?,?,?,?,?)',
-    [clubId, 'income', 'Kotizacije', description, fee.amount, date, `TRN-${fee.id}`, userId]
-  );
+  try {
+    await db.query(
+      'INSERT INTO finances (club_id, type, category, description, amount, date, reference, created_by) VALUES (?,?,?,?,?,?,?,?)',
+      [clubId, 'income', 'Kotizacije', description, fee.amount, date, `TRN-${fee.id}`, userId]
+    );
+  } catch (err) {
+    // Lost a race with a concurrent call - the unique (club_id, reference)
+    // index already has this fee's entry, not an actual error.
+    if (err.code !== 'ER_DUP_ENTRY') throw err;
+  }
 }
 
 exports.markFeePaid = async (req, res) => {
@@ -361,12 +362,14 @@ exports.markFeePaid = async (req, res) => {
     if (!fee) return res.status(404).json({ message: 'Kotizacija nije pronađena' });
     if (!(await tournamentInCoachScope(req, fee.tournament_id))) return res.status(404).json({ message: 'Kotizacija nije pronađena' });
 
-    if (fee.status !== 'paid') {
-      const today = new Date().toISOString().slice(0, 10);
-      await db.query(
-        `UPDATE tournament_entry_fees SET status='paid', paid_date=?, payment_method=? WHERE id=?`,
-        [today, req.body.payment_method || 'cash', fee.id]
-      );
+    const today = new Date().toISOString().slice(0, 10);
+    // Guarding on status != 'paid' makes this atomic - see markPaid in
+    // feeController.js for why the earlier pre-read isn't enough on its own.
+    const [result] = await db.query(
+      `UPDATE tournament_entry_fees SET status='paid', paid_date=?, payment_method=? WHERE id=? AND status != 'paid'`,
+      [today, req.body.payment_method || 'cash', fee.id]
+    );
+    if (result.affectedRows > 0) {
       await autoAddTournamentIncome(fee, fee.tournament_name, today, req.user.id, req.user.club_id);
 
       const link = '/pages/tournaments/my.html';
@@ -375,7 +378,7 @@ exports.markFeePaid = async (req, res) => {
         try {
           const r = await renderEmail('tournament_fee_paid', { turnir: fee.tournament_name, iznos: fee.amount, __link: `${APP_URL}${link}` });
           if (r.enabled) await sendMail({ to: fee.email, subject: r.subject, html: r.html });
-        } catch (_) {}
+        } catch (err) { console.error('[mail] tournament_fee_paid failed:', err.message); }
       }
     }
 

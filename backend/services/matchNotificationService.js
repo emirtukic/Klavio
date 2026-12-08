@@ -12,7 +12,7 @@ async function sendEmail(to, subject, html) {
   if (!MAIL_ENABLED || !to) return;
   try {
     await mailer.send({ to, subject, html });
-  } catch (_) {}
+  } catch (err) { console.error(`[mail] "${subject}" to ${to} failed:`, err.message); }
 }
 
 function fmtDate(dt) {

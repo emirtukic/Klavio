@@ -39,6 +39,8 @@ exports.getOne = async (req, res) => {
 
 exports.create = async (req, res) => {
   const { name, email, specialization, phone, bio, selection_id, selection_ids } = req.body;
+  if (!name?.trim() || !email?.trim())
+    return res.status(400).json({ message: 'Ime i email su obavezni' });
   const club_id = req.user.club_id;
   // Picking several selections on the create form assigns the coach to all
   // of them at once; selection_id (the first/primary one) still populates
@@ -96,6 +98,10 @@ exports.create = async (req, res) => {
 
 exports.update = async (req, res) => {
   const { name, email, specialization, phone, bio, is_active } = req.body;
+  // COALESCE only falls back to the existing value for a missing (null) param -
+  // an explicitly blank name/email would otherwise overwrite the real one.
+  if ((name !== undefined && !name?.trim()) || (email !== undefined && !email?.trim()))
+    return res.status(400).json({ message: 'Ime i email ne mogu biti prazni' });
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();

@@ -18,7 +18,8 @@ exports.getAll = async (req, res) => {
     const params = [req.user.club_id];
     if (sel.param) params.push(sel.param);
     const [rows] = await db.query(`
-      SELECT ts.*, u.name as coach_name, s.name as selection_name, COUNT(ta.id) as registered_count,
+      SELECT ts.*, u.name as coach_name, s.name as selection_name,
+        SUM(CASE WHEN ta.status='present' THEN 1 ELSE 0 END) as registered_count,
         (SELECT COUNT(*) FROM member_availability ma WHERE ma.event_type='training' AND ma.event_id=ts.id AND ma.status='yes') as rsvp_yes_count
       FROM training_sessions ts
       JOIN coaches c ON ts.coach_id = c.id
@@ -148,7 +149,8 @@ exports.getMySchedule = async (req, res) => {
     if (req.user.role === 'coach') {
       const [coaches] = await db.query('SELECT id FROM coaches WHERE user_id = ? AND club_id = ?', [req.user.id, club_id]);
       if (!coaches.length) return res.json([]);
-      query = `SELECT ts.*, u.name as coach_name, s.name as selection_name, COUNT(ta.id) as registered_count,
+      query = `SELECT ts.*, u.name as coach_name, s.name as selection_name,
+          SUM(CASE WHEN ta.status='present' THEN 1 ELSE 0 END) as registered_count,
           (SELECT COUNT(*) FROM member_availability ma WHERE ma.event_type='training' AND ma.event_id=ts.id AND ma.status='yes') as rsvp_yes_count
         FROM training_sessions ts
         JOIN coaches c ON ts.coach_id = c.id JOIN users u ON c.user_id = u.id
