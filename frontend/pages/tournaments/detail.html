@@ -328,6 +328,10 @@ async function submitEdit() {
     entry_fee_amount: document.getElementById('ed_entry_fee_amount').value || null,
   };
   if (!body.name || !body.date_start || !body.date_end) return showToast('Naziv i period su obavezni', 'error');
+  if (!body.entry_fee_amount || Number(body.entry_fee_amount) === 0) {
+    const proceed = confirm('Iznos kotizacije je prazan ili 0 KM - pozvani igrači neće dobiti kotizaciju. Nastaviti?');
+    if (!proceed) return;
+  }
   try {
     await apiPut('/tournaments/' + tournamentId, body);
     bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
