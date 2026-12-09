@@ -184,7 +184,8 @@ async function downloadInvoicePDF(invoice, club) {
     const blob = doc.output('blob');
     const file = new File([blob], filename, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: filename });
+      // samo 'files' - dodavanje 'title'/'text' uz fajl navede iOS da prikaže 2 odvojene stavke u Share Sheetu
+      await navigator.share({ files: [file] });
       if (typeof showToast === 'function') showToast('PDF spreman', 'success');
       return;
     }
