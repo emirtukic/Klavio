@@ -116,22 +116,33 @@ document.getElementById('form').addEventListener('submit', async e => {
     return;
   }
 
-  if (!body.entry_fee_amount || Number(body.entry_fee_amount) === 0) {
-    const proceed = confirm('Niste unijeli iznos kotizacije (ili je 0 KM) - turnir će biti kreiran BEZ kotizacije za pozvane igrače. Nastaviti?');
-    if (!proceed) {
+  let confirmed = false;
+  async function doCreate() {
+    confirmed = true;
+    try {
+      const res = await apiPost('/tournaments', body);
+      showToast('Turnir kreiran');
+      setTimeout(() => window.location.href = 'detail.html?id=' + res.id, 800);
+    } catch (err) {
+      alertEl.textContent = err.message; alertEl.classList.remove('d-none');
       btn.disabled = false; spinner.classList.add('d-none');
-      return;
     }
   }
 
-  try {
-    const res = await apiPost('/tournaments', body);
-    showToast('Turnir kreiran');
-    setTimeout(() => window.location.href = 'detail.html?id=' + res.id, 800);
-  } catch (err) {
-    alertEl.textContent = err.message; alertEl.classList.remove('d-none');
-    btn.disabled = false; spinner.classList.add('d-none');
+  if (!body.entry_fee_amount || Number(body.entry_fee_amount) === 0) {
+    confirmAction(
+      'Niste unijeli iznos kotizacije (ili je 0 KM) - turnir će biti kreiran BEZ kotizacije za pozvane igrače. Nastaviti?',
+      doCreate,
+      { title: 'Nema kotizacije', btnLabel: 'Kreiraj bez kotizacije', btnClass: 'btn-warning' }
+    );
+    // Re-enable the form only if the admin dismissed the modal without confirming.
+    document.getElementById('__confirmModal')?.addEventListener('hidden.bs.modal', () => {
+      if (!confirmed) { btn.disabled = false; spinner.classList.add('d-none'); }
+    }, { once: true });
+    return;
   }
+
+  doCreate();
 });
 </script>
 </body>
