@@ -417,9 +417,11 @@ exports.updateFee = async (req, res) => {
   const { amount, status, paid_date } = req.body;
   try {
     const [[fee]] = await db.query(`
-      SELECT tef.*, t.name as tournament_name, t.club_id
+      SELECT tef.*, t.name as tournament_name, t.club_id, u.name as member_name
       FROM tournament_entry_fees tef
       JOIN tournaments t ON t.id = tef.tournament_id
+      JOIN members m ON m.id = tef.member_id
+      JOIN users u ON u.id = m.user_id
       WHERE tef.id = ? AND tef.tournament_id = ? AND t.club_id = ?
     `, [req.params.feeId, req.params.id, req.user.club_id]);
     if (!fee) return res.status(404).json({ message: 'Kotizacija nije pronađena' });
