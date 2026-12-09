@@ -1130,13 +1130,14 @@
     finally { btn.disabled = false; sp.classList.add('d-none'); }
   }
 
-  async function deleteDoc(docId) {
-    if (!confirm('Obrisati dokument?')) return;
-    try {
-      await apiDelete('/members/' + id + '/documents/' + docId);
-      tabLoaded.docs = false;
-      loadDocs();
-    } catch (err) { showToast(err.message || 'Greška', 'error'); }
+  function deleteDoc(docId) {
+    confirmDelete(async () => {
+      try {
+        await apiDelete('/members/' + id + '/documents/' + docId);
+        tabLoaded.docs = false;
+        loadDocs();
+      } catch (err) { showToast(err.message || 'Greška', 'error'); }
+    }, 'Obrisati dokument?');
   }
 
   /* ─────────────────────────────────────────────

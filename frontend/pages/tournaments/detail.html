@@ -347,17 +347,33 @@ async function submitEdit() {
     return;
   }
 
+  const oldAmount = Number(tournament.entry_fee_amount || 0);
+  const newAmount = Number(body.entry_fee_amount || 0);
+  const hasExistingFees = (tournament.invited || []).some(i => i.fee_id);
+  if (hasExistingFees && newAmount !== oldAmount) {
+    confirmAction(
+      `Već postoje pozvani igrači sa kotizacijom od ${oldAmount.toFixed(2)} KM. Izmjena iznosa NEĆE promijeniti njihove već kreirane kotizacije (samo nove pozivnice dobijaju novi iznos) - postojeće možeš ručno ispraviti u tabu "Kotizacije" na stranici Članarine. Nastaviti?`,
+      doSave,
+      { title: 'Postojeće kotizacije', btnLabel: 'Sačuvaj ipak', btnClass: 'btn-warning' }
+    );
+    return;
+  }
+
   doSave();
 }
 
 function removeTournament() {
+  const paidFees = (tournament.invited || []).filter(i => i.fee_id && i.fee_status === 'paid');
+  const msg = paidFees.length
+    ? `Obrisati turnir? Utakmice ostaju, samo gube vezu sa turnirom. ${paidFees.length} plaćenih kotizacija (${paidFees.reduce((s,f) => s + parseFloat(f.fee_amount || 0), 0).toFixed(2)} KM) ostaje zabilježeno u Finansijama, bez veze sa ovim turnirom.`
+    : 'Obrisati turnir? Utakmice ostaju, samo gube vezu sa turnirom.';
   confirmDelete(async () => {
     try {
       await apiDelete('/tournaments/' + tournamentId);
       showToast('Turnir obrisan', 'success');
       setTimeout(() => window.location.href = 'list.html', 800);
     } catch (e) { showToast(e.message, 'error'); }
-  }, 'Obrisati turnir? Utakmice ostaju, samo gube vezu sa turnirom. Već plaćene kotizacije ostaju u Finansijama.');
+  }, msg);
 }
 
 load();

@@ -869,13 +869,14 @@ async function submitEvent() {
   } catch(e) { showToast(e.message || 'Greška', 'error'); }
 }
 
-async function undoEvent(eventId) {
+function undoEvent(eventId) {
   if (!currentMatchId) return;
-  if (!confirm('Poništiti ovaj događaj?')) return;
-  try {
-    await apiDelete('/live-match/' + currentMatchId + '/events/' + eventId);
-    showToast('Događaj poništen', 'success');
-  } catch(e) { showToast(e.message, 'error'); }
+  confirmAction('Poništiti ovaj događaj?', async () => {
+    try {
+      await apiDelete('/live-match/' + currentMatchId + '/events/' + eventId);
+      showToast('Događaj poništen', 'success');
+    } catch(e) { showToast(e.message, 'error'); }
+  }, { title: 'Poništi događaj', btnLabel: 'Poništi', btnClass: 'btn-danger' });
 }
 
 /* ── Init ────────────────────────────────────────────────────────── */
