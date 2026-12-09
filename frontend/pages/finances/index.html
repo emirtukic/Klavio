@@ -552,9 +552,23 @@
     bootstrap.Modal.getOrCreateInstance(document.getElementById('financeModal')).show();
   }
 
+  function isAutoFinanceRef(ref) { return /^(CLN|TRN)-/.test(ref || ''); }
+
   function openEdit(id) {
     const e = allEntries.find(x => x.id === id);
     if (!e) return;
+    if (isAutoFinanceRef(e.reference)) {
+      confirmAction(
+        'Ovaj zapis je automatski kreiran kad je članarina/kotizacija plaćena. Izmjena ovdje NEĆE promijeniti status u Članarinama/Kotizacijama - taj će i dalje pisati "Plaćeno" sa starim podacima. Urediti ipak?',
+        () => doOpenEdit(e),
+        { title: 'Automatski zapis', btnLabel: 'Uredi ipak', btnClass: 'btn-warning' }
+      );
+      return;
+    }
+    doOpenEdit(e);
+  }
+
+  function doOpenEdit(e) {
     document.getElementById('editId').value        = e.id;
     document.getElementById('typeIncome').checked  = e.type === 'income';
     document.getElementById('typeExpense').checked = e.type === 'expense';
@@ -608,15 +622,26 @@
 
   /* ── Delete ── */
   function deleteEntry(id) {
-    confirmDelete(async () => {
-      try {
-        await apiDelete('/finances/' + id);
-        showToast('Zapis obrisan.', 'success');
-        load();
-      } catch(e) {
-        showToast(e.message, 'error');
-      }
-    });
+    const e = allEntries.find(x => x.id === id);
+    if (e && isAutoFinanceRef(e.reference)) {
+      confirmAction(
+        'Ovaj zapis je automatski kreiran kad je članarina/kotizacija plaćena. Brisanje ovdje NEĆE promijeniti status u Članarinama/Kotizacijama - taj će i dalje pisati "Plaćeno". Obrisati ipak?',
+        () => doDeleteEntry(id),
+        { title: 'Automatski zapis', btnLabel: 'Obriši ipak', btnClass: 'btn-danger' }
+      );
+      return;
+    }
+    confirmDelete(() => doDeleteEntry(id));
+  }
+
+  async function doDeleteEntry(id) {
+    try {
+      await apiDelete('/finances/' + id);
+      showToast('Zapis obrisan.', 'success');
+      load();
+    } catch(e) {
+      showToast(e.message, 'error');
+    }
   }
 
   /* ── Financial Goals ── */
