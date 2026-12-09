@@ -31,20 +31,38 @@
   </div>
   <div class="page-body">
 
-    <div class="page-header d-flex justify-content-between align-items-center">
-      <div><h4>Članarine</h4><p class="text-muted mb-0" id="pageSubtitle">Praćenje uplata članova</p></div>
-      <div class="d-flex gap-2" id="feeAdminActions">
-        <button class="btn btn-outline-warning btn-sm" id="checkRemindersBtn" onclick="checkReminders()">
-          <i class="bi bi-bell me-1"></i>Provjeri podsjetnike
+    <div class="page-header">
+      <h4>Članarine i kotizacije</h4>
+      <p class="text-muted mb-0" id="pageSubtitle">Praćenje uplata članova</p>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" id="feesTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tab-clanarine-btn" data-bs-toggle="tab" data-bs-target="#tab-clanarine" type="button" role="tab">
+          <i class="bi bi-cash-coin me-1"></i>Članarine
         </button>
-        <button class="btn btn-outline-success btn-sm" id="bulkGenerateBtn" data-bs-toggle="modal" data-bs-target="#bulkGenerateModal">
-          <i class="bi bi-magic me-1"></i>Generiši za sve
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-kotizacije-btn" data-bs-toggle="tab" data-bs-target="#tab-kotizacije" type="button" role="tab">
+          <i class="bi bi-trophy me-1"></i>Kotizacije za turnire
         </button>
-        <button class="btn btn-outline-primary btn-sm" id="duplicateFeesBtn" onclick="openDuplicateModal()">
-          <i class="bi bi-copy me-1"></i>Dupliraj prošli mjesec
-        </button>
-        <a href="add.html" class="btn btn-primary" id="addFeeLink"><i class="bi bi-plus-lg me-1"></i>Dodaj</a>
-      </div>
+      </li>
+    </ul>
+
+    <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-clanarine" role="tabpanel">
+
+    <div class="d-flex justify-content-end gap-2 mb-3" id="feeAdminActions">
+      <button class="btn btn-outline-warning btn-sm" id="checkRemindersBtn" onclick="checkReminders()">
+        <i class="bi bi-bell me-1"></i>Provjeri podsjetnike
+      </button>
+      <button class="btn btn-outline-success btn-sm" id="bulkGenerateBtn" data-bs-toggle="modal" data-bs-target="#bulkGenerateModal">
+        <i class="bi bi-magic me-1"></i>Generiši za sve
+      </button>
+      <button class="btn btn-outline-primary btn-sm" id="duplicateFeesBtn" onclick="openDuplicateModal()">
+        <i class="bi bi-copy me-1"></i>Dupliraj prošli mjesec
+      </button>
+      <a href="add.html" class="btn btn-primary" id="addFeeLink"><i class="bi bi-plus-lg me-1"></i>Dodaj</a>
     </div>
 
     <!-- Stats cards -->
@@ -169,6 +187,90 @@
       <div class="card-footer bg-transparent d-flex justify-content-center py-2">
         <nav><ul class="pagination pagination-sm mb-0" id="feePagination"></ul></nav>
       </div>
+    </div>
+
+    </div>
+
+    <div class="tab-pane fade" id="tab-kotizacije" role="tabpanel">
+
+      <!-- Stats cards -->
+      <div class="row g-3 mb-4" id="kotStatsRow">
+        <div class="col-sm-6 col-xl-4">
+          <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon bg-success bg-opacity-10 flex-shrink-0"><i class="bi bi-check-circle text-success fs-5"></i></div>
+              <div class="min-w-0"><div class="stat-kpi-label">Plaćeno</div><div class="stat-kpi-value" id="kPaid">-</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+          <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon bg-warning bg-opacity-10 flex-shrink-0"><i class="bi bi-clock text-warning fs-5"></i></div>
+              <div class="min-w-0"><div class="stat-kpi-label">Na čekanju</div><div class="stat-kpi-value" id="kPending">-</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+          <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon bg-primary bg-opacity-10 flex-shrink-0"><i class="bi bi-cash text-primary fs-5"></i></div>
+              <div class="min-w-0"><div class="stat-kpi-label">Ukupno naplaćeno</div><div class="stat-kpi-value" id="kTotal">-</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filter-bar mb-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-sm-6 col-lg-4">
+            <input type="text" class="form-control form-control-sm" id="kSearch"
+              placeholder="Pretraži člana ili turnir..." oninput="renderKotizacijeTable()"
+              autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+          </div>
+          <div class="col-6 col-sm-auto">
+            <select class="form-select form-select-sm" id="kStatus" onchange="renderKotizacijeTable()">
+              <option value="">Svi statusi</option>
+              <option value="paid">Plaćeno</option>
+              <option value="pending">Na čekanju</option>
+            </select>
+          </div>
+          <div class="col-auto">
+            <button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('kSearch').value='';document.getElementById('kStatus').value='';renderKotizacijeTable()" title="Resetuj filtere">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="card table-card">
+        <div class="card-header d-flex justify-content-between align-items-center py-2">
+          <span class="fw-semibold small"><i class="bi bi-trophy me-2 text-warning"></i>Kotizacije za turnire</span>
+          <span class="text-muted small" id="kotCount"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover mb-0 table-mobile-cards">
+            <thead>
+              <tr>
+                <th>Član</th>
+                <th>Turnir</th>
+                <th>Datum turnira</th>
+                <th>Iznos</th>
+                <th>Status</th>
+                <th>Plaćeno dana</th>
+                <th id="kotThActions">Akcije</th>
+              </tr>
+            </thead>
+            <tbody id="kotizacijeBody">
+              <tr><td colspan="7" class="p-2"><span class="skeleton sk-row"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
     </div>
 
   </div>
@@ -343,6 +445,7 @@ if (!isAdmin) {
   document.getElementById('duplicateFeesBtn').classList.add('d-none');
   document.getElementById('addFeeLink').classList.add('d-none');
 }
+if (!canManage) document.getElementById('kotThActions').classList.add('d-none');
 
 let allFees = [];
 const FEE_PAGE_SIZE = 20;
@@ -673,8 +776,58 @@ async function sendFeeReminder(id) {
   } catch(e) { showToast(e.message, 'error'); }
 }
 
+/* ── Kotizacije za turnire (potpuno odvojeno od članarina) ── */
+let allKotizacije = [];
+async function loadKotizacije() {
+  try {
+    allKotizacije = await apiGet('/tournaments/fees-overview');
+    const paid = allKotizacije.filter(r => r.status === 'paid');
+    const pending = allKotizacije.filter(r => r.status === 'pending');
+    document.getElementById('kPaid').textContent = paid.length;
+    document.getElementById('kPending').textContent = pending.length;
+    document.getElementById('kTotal').textContent = paid.reduce((s,r) => s + parseFloat(r.amount || 0), 0).toFixed(2) + ' KM';
+    renderKotizacijeTable();
+  } catch (e) {
+    // Starter-plan club (no Turniri modul) - hide the tab instead of showing an error.
+    document.getElementById('tab-kotizacije-btn').classList.add('d-none');
+  }
+}
+
+function renderKotizacijeTable() {
+  const q  = (document.getElementById('kSearch').value || '').toLowerCase();
+  const st = document.getElementById('kStatus').value;
+  const rows = allKotizacije.filter(r =>
+    (!q || (r.member_name||'').toLowerCase().includes(q) || (r.tournament_name||'').toLowerCase().includes(q)) &&
+    (!st || r.status === st)
+  );
+  document.getElementById('kotCount').textContent = rows.length + ' zapisa';
+  document.getElementById('kotizacijeBody').innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Član" class="fw-semibold">${escHtml(r.member_name)}</td>
+      <td data-label="Turnir">${escHtml(r.tournament_name)}</td>
+      <td data-label="Datum turnira" class="small text-muted">${formatDate(r.date_start)}</td>
+      <td data-label="Iznos" class="fw-semibold">${parseFloat(r.amount).toFixed(2)} KM</td>
+      <td data-label="Status">${statusBadge(r.status)}</td>
+      <td data-label="Plaćeno dana">${r.paid_date ? formatDate(r.paid_date) : '-'}</td>
+      ${canManage ? `<td>${r.status !== 'paid' ? `<button class="btn btn-sm btn-success" onclick="markKotizacijaPaid(${r.tournament_id},${r.id})" title="Označi plaćeno"><i class="bi bi-check-lg"></i></button>` : ''}</td>` : ''}
+    </tr>`).join('') :
+  `<tr><td colspan="${canManage ? 7 : 6}" class="text-center py-5">
+    <i class="bi bi-trophy fs-2 d-block mb-2 text-muted opacity-25"></i>
+    <div class="fw-semibold text-muted mb-1">Nema kotizacija</div>
+  </td></tr>`;
+}
+
+async function markKotizacijaPaid(tournamentId, feeId) {
+  try {
+    await apiPut('/tournaments/' + tournamentId + '/fees/' + feeId + '/pay', { payment_method: 'cash' });
+    showToast('Kotizacija označena kao plaćena');
+    loadKotizacije();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
 load();
 loadSelections();
+loadKotizacije();
 </script>
 </body>
 </html>
