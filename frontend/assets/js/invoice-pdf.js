@@ -175,6 +175,24 @@ async function downloadInvoicePDF(invoice, club) {
     doc.text(`Faktura ${invoice.invoice_number || ''} · Stranica ${i}/${totalPages}`, pageW - M, pageH - 10, { align: 'right' });
   }
 
-  doc.save(`faktura-${(invoice.invoice_number || 'klavio').replace(/[^a-z0-9-]/gi, '_')}.pdf`);
+  const filename = `faktura-${(invoice.invoice_number || 'klavio').replace(/[^a-z0-9-]/gi, '_')}.pdf`;
+
+  // doc.save() oslanja se na <a download> koji mobilni Safari ignoriše - umjesto naziva fajla
+  // prikaže sirov blob: link. Web Share API prenosi File objekat sa pravim imenom, pa iOS
+  // Share Sheet (i "Sačuvaj u Files") prikazuje ispravan naziv.
+  try {
+    const blob = doc.output('blob');
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      if (typeof showToast === 'function') showToast('PDF spreman', 'success');
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // korisnik otkazao share sheet
+    // bilo šta drugo (npr. istekla user-activation) - nastavi na klasično preuzimanje ispod
+  }
+
+  doc.save(filename);
   if (typeof showToast === 'function') showToast('PDF preuzet', 'success');
 }
