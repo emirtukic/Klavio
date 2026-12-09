@@ -426,6 +426,46 @@
   </div>
 </div>
 
+<!-- Kotizacija quick-edit modal -->
+<div class="modal fade" id="kotEditModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:14px;overflow:hidden;">
+      <div class="modal-header border-0 pb-1">
+        <h5 class="modal-title fw-bold"><i class="bi bi-pencil me-2"></i>Uredi kotizaciju</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editKotId">
+        <input type="hidden" id="editKotTournamentId">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label">Iznos (KM)</label>
+            <input type="number" class="form-control" id="editKotAmount" step="0.01" min="0">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">Status</label>
+            <select class="form-select" id="editKotStatus">
+              <option value="pending">Na čekanju</option>
+              <option value="paid">Plaćeno</option>
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">Datum plaćanja</label>
+            <input type="date" class="form-control" id="editKotPaidDate">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-1">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+        <button type="button" class="btn btn-primary" id="saveKotEditBtn" onclick="saveQuickEditKotizacija()">
+          <span id="editKotSpinner" class="spinner-border spinner-border-sm d-none me-1"></span>
+          Sačuvaj
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../../assets/js/auth.js"></script>
 <script src="../../assets/js/api.js"></script>
@@ -809,7 +849,11 @@ function renderKotizacijeTable() {
       <td data-label="Iznos" class="fw-semibold">${parseFloat(r.amount).toFixed(2)} KM</td>
       <td data-label="Status">${statusBadge(r.status)}</td>
       <td data-label="Plaćeno dana">${r.paid_date ? formatDate(r.paid_date) : '-'}</td>
-      ${canManage ? `<td>${r.status !== 'paid' ? `<button class="btn btn-sm btn-success" onclick="markKotizacijaPaid(${r.tournament_id},${r.id})" title="Označi plaćeno"><i class="bi bi-check-lg"></i></button>` : ''}</td>` : ''}
+      ${canManage ? `<td>
+        ${r.status !== 'paid' ? `<button class="btn btn-sm btn-success me-1" onclick="markKotizacijaPaid(${r.tournament_id},${r.id})" title="Označi plaćeno"><i class="bi bi-check-lg"></i></button>` : ''}
+        <button class="btn btn-sm btn-outline-secondary me-1" onclick="quickEditKotizacija(${r.id})" title="Uredi"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger" onclick="deleteKotizacija(${r.tournament_id},${r.id})" title="Obriši"><i class="bi bi-trash"></i></button>
+      </td>` : ''}
     </tr>`).join('') :
   `<tr><td colspan="${canManage ? 7 : 6}" class="text-center py-5">
     <i class="bi bi-trophy fs-2 d-block mb-2 text-muted opacity-25"></i>
@@ -823,6 +867,41 @@ async function markKotizacijaPaid(tournamentId, feeId) {
     showToast('Kotizacija označena kao plaćena');
     loadKotizacije();
   } catch(e) { showToast(e.message, 'error'); }
+}
+
+function quickEditKotizacija(id) {
+  const r = allKotizacije.find(r => r.id === id);
+  if (!r) return;
+  document.getElementById('editKotId').value = id;
+  document.getElementById('editKotTournamentId').value = r.tournament_id;
+  document.getElementById('editKotAmount').value = parseFloat(r.amount).toFixed(2);
+  document.getElementById('editKotStatus').value = r.status;
+  document.getElementById('editKotPaidDate').value = toDateInputValue(r.paid_date);
+  new bootstrap.Modal(document.getElementById('kotEditModal')).show();
+}
+async function saveQuickEditKotizacija() {
+  const id = document.getElementById('editKotId').value;
+  const tournamentId = document.getElementById('editKotTournamentId').value;
+  const btn = document.getElementById('saveKotEditBtn');
+  const sp  = document.getElementById('editKotSpinner');
+  btn.disabled = true; sp.classList.remove('d-none');
+  try {
+    await apiPut('/tournaments/' + tournamentId + '/fees/' + id, {
+      amount: parseFloat(document.getElementById('editKotAmount').value),
+      status: document.getElementById('editKotStatus').value,
+      paid_date: document.getElementById('editKotPaidDate').value || null,
+    });
+    bootstrap.Modal.getInstance(document.getElementById('kotEditModal')).hide();
+    showToast('Kotizacija ažurirana', 'success'); loadKotizacije();
+  } catch(e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; sp.classList.add('d-none'); }
+}
+
+async function deleteKotizacija(tournamentId, feeId) {
+  confirmDelete(async () => {
+    try { await apiDelete('/tournaments/' + tournamentId + '/fees/' + feeId); showToast('Kotizacija obrisana'); loadKotizacije(); }
+    catch(e) { showToast(e.message, 'error'); }
+  });
 }
 
 load();

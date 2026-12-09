@@ -411,6 +411,64 @@ exports.markFeePaid = async (req, res) => {
   }
 };
 
+// Edit a single kotizacija (amount/status/paid_date) without touching the
+// tournament itself - mirrors feeController.update for membership fees.
+exports.updateFee = async (req, res) => {
+  const { amount, status, paid_date } = req.body;
+  try {
+    const [[fee]] = await db.query(`
+      SELECT tef.*, t.name as tournament_name, t.club_id
+      FROM tournament_entry_fees tef
+      JOIN tournaments t ON t.id = tef.tournament_id
+      WHERE tef.id = ? AND tef.tournament_id = ? AND t.club_id = ?
+    `, [req.params.feeId, req.params.id, req.user.club_id]);
+    if (!fee) return res.status(404).json({ message: 'Kotizacija nije pronađena' });
+    if (!(await tournamentInCoachScope(req, fee.tournament_id))) return res.status(404).json({ message: 'Kotizacija nije pronađena' });
+
+    await db.query(
+      `UPDATE tournament_entry_fees SET amount=COALESCE(?,amount), status=COALESCE(?,status), paid_date=COALESCE(?,paid_date) WHERE id=?`,
+      [amount, status, paid_date, fee.id]
+    );
+
+    // Same finance-sync rules as membership fees: create/remove/update the
+    // linked TRN-<id> income entry so Finansije never drifts from this row.
+    if (status === 'paid' && fee.status !== 'paid') {
+      const effectiveDate = paid_date || new Date().toISOString().slice(0, 10);
+      await autoAddTournamentIncome({ ...fee, amount: amount != null ? amount : fee.amount }, fee.tournament_name, effectiveDate, req.user.id, req.user.club_id);
+    }
+    if (status && status !== 'paid' && fee.status === 'paid') {
+      await db.query('DELETE FROM finances WHERE club_id=? AND reference=?', [fee.club_id, `TRN-${fee.id}`]);
+    }
+    if (amount != null && (fee.status === 'paid' || status === 'paid')) {
+      await db.query('UPDATE finances SET amount=? WHERE club_id=? AND reference=?', [amount, fee.club_id, `TRN-${fee.id}`]);
+    }
+
+    res.json({ message: 'Kotizacija ažurirana' });
+  } catch (err) {
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Delete a single kotizacija row (e.g. one added by mistake) without having
+// to delete the whole tournament.
+exports.removeFee = async (req, res) => {
+  try {
+    const [[fee]] = await db.query(`
+      SELECT tef.id, tef.tournament_id FROM tournament_entry_fees tef
+      JOIN tournaments t ON t.id = tef.tournament_id
+      WHERE tef.id = ? AND tef.tournament_id = ? AND t.club_id = ?
+    `, [req.params.feeId, req.params.id, req.user.club_id]);
+    if (!fee) return res.status(404).json({ message: 'Kotizacija nije pronađena' });
+    if (!(await tournamentInCoachScope(req, fee.tournament_id))) return res.status(404).json({ message: 'Kotizacija nije pronađena' });
+
+    await db.query('DELETE FROM finances WHERE club_id=? AND reference=?', [req.user.club_id, `TRN-${fee.id}`]);
+    await db.query('DELETE FROM tournament_entry_fees WHERE id=?', [fee.id]);
+    res.json({ message: 'Kotizacija obrisana' });
+  } catch (err) {
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 exports.remove = async (req, res) => {
   try {
     const [[tournament]] = await db.query('SELECT id FROM tournaments WHERE id=? AND club_id=?', [req.params.id, req.user.club_id]);

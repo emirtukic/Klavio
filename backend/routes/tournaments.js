@@ -21,6 +21,8 @@ router.post('/:id/matches', ...staff, log('create', 'Turnir'), ctrl.addMatch);
 router.delete('/:id/matches/:matchId', ...staff, log('delete', 'Turnir'), ctrl.removeMatch);
 router.post('/:id/invite', ...staff, log('update', 'Turnir'), ctrl.invite);
 router.put('/:id/fees/:feeId/pay', ...staff, log('update', 'Turnir'), ctrl.markFeePaid);
+router.put('/:id/fees/:feeId', ...staff, log('update', 'Turnir'), ctrl.updateFee);
+router.delete('/:id/fees/:feeId', ...staff, log('delete', 'Turnir'), ctrl.removeFee);
 router.delete('/:id', ...staff, log('delete', 'Turnir'), ctrl.remove);
 
 module.exports = router;
