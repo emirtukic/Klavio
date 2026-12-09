@@ -46,7 +46,9 @@ async function _loadNotoSansFonts() {
 }
 
 const INV_STATUS_LABEL = { paid: 'PLAĆENO', unpaid: 'NEPLAĆENO', overdue: 'U KAŠNJENJU', cancelled: 'STORNIRANO' };
-const INV_STATUS_COLOR = { paid: [22,163,74], unpaid: [217,119,6], overdue: [220,38,38], cancelled: [100,116,139] };
+// Mekši "chip" izgled (svijetla pozadina + obojen tekst) umjesto pune zasićene boje - mirniji, profesionalniji dojam.
+const INV_STATUS_BG = { paid: [220,252,231], unpaid: [254,243,199], overdue: [254,226,226], cancelled: [241,245,249] };
+const INV_STATUS_FG = { paid: [21,128,61],  unpaid: [161,98,7],   overdue: [185,28,28],  cancelled: [71,85,105] };
 
 async function downloadInvoicePDF(invoice, club) {
   const { jsPDF } = window.jspdf;
@@ -114,14 +116,20 @@ async function downloadInvoicePDF(invoice, club) {
     doc.text(val, M + 30, yy);
   });
 
-  const stColor = INV_STATUS_COLOR[invoice.status] || [100,116,139];
+  const stBg = INV_STATUS_BG[invoice.status] || [241,245,249];
+  const stFg = INV_STATUS_FG[invoice.status] || [71,85,105];
   const stLabel = INV_STATUS_LABEL[invoice.status] || String(invoice.status || '').toUpperCase();
   doc.setFont(FONT, 'bold'); doc.setFontSize(7.5);
-  const badgeW = doc.getTextWidth(stLabel) + 7;
-  doc.setFillColor(stColor[0], stColor[1], stColor[2]);
-  doc.roundedRect(pageW - M - badgeW, y - 4.2, badgeW, 6, 1.5, 1.5, 'F');
-  doc.setTextColor(255,255,255);
-  doc.text(stLabel, pageW - M - badgeW / 2, y, { align: 'center' });
+  const badgeW = doc.getTextWidth(stLabel) + 11;
+  const badgeH = 6.4;
+  const badgeX = pageW - M - badgeW;
+  const badgeY = y - 4.4;
+  doc.setFillColor(stBg[0], stBg[1], stBg[2]);
+  doc.roundedRect(badgeX, badgeY, badgeW, badgeH, badgeH / 2, badgeH / 2, 'F');
+  doc.setFillColor(stFg[0], stFg[1], stFg[2]);
+  doc.circle(badgeX + 4, badgeY + badgeH / 2, 0.9, 'F');
+  doc.setTextColor(stFg[0], stFg[1], stFg[2]);
+  doc.text(stLabel, badgeX + 6.5, y, { align: 'left' });
 
   y += 16;
   const desc = (invoice.notes && invoice.notes.trim())
