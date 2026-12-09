@@ -80,6 +80,7 @@ exports.getOne = async (req, res) => {
     const [[tournament]] = await db.query('SELECT * FROM tournaments WHERE id = ? AND club_id = ?', [req.params.id, req.user.club_id]);
     if (!tournament) return res.status(404).json({ message: 'Turnir nije pronađen' });
 
+    let selfMemberId = null;
     if (req.user.role === 'member') {
       const [[member]] = await db.query('SELECT id FROM members WHERE user_id=? AND club_id=?', [req.user.id, req.user.club_id]);
       const [[invited]] = member ? await db.query(
@@ -87,6 +88,7 @@ exports.getOne = async (req, res) => {
         [tournament.id, member.id]
       ) : [[null]];
       if (!invited) return res.status(404).json({ message: 'Turnir nije pronađen' });
+      selfMemberId = member.id;
     } else if (!(await tournamentInCoachScope(req, tournament.id))) {
       return res.status(404).json({ message: 'Turnir nije pronađen' });
     }
@@ -99,6 +101,7 @@ exports.getOne = async (req, res) => {
       'SELECT m.*, s.name as selection_name FROM matches m LEFT JOIN selections s ON s.id = m.selection_id WHERE m.tournament_id=? ORDER BY m.match_date',
       [tournament.id]
     );
+    // A member only sees their own RSVP/kotizacija row, never other invitees'.
     const [invited] = await db.query(`
       SELECT m.id as member_id, u.name as member_name,
         ma.status as rsvp_status, ma.note as rsvp_note,
@@ -107,9 +110,9 @@ exports.getOne = async (req, res) => {
       JOIN members m ON m.id = ma.member_id
       JOIN users u ON u.id = m.user_id
       LEFT JOIN tournament_entry_fees tef ON tef.tournament_id = ma.event_id AND tef.member_id = ma.member_id
-      WHERE ma.event_type = 'tournament' AND ma.event_id = ?
+      WHERE ma.event_type = 'tournament' AND ma.event_id = ?${selfMemberId ? ' AND m.id = ?' : ''}
       ORDER BY u.name
-    `, [tournament.id]);
+    `, selfMemberId ? [tournament.id, selfMemberId] : [tournament.id]);
 
     res.json({ ...tournament, selections, matches, invited });
   } catch (err) {
@@ -315,22 +318,23 @@ exports.invite = async (req, res) => {
         feeCreated = feeResult.affectedRows > 0;
       }
 
-      if (!newlyInvited) continue;
-
       const link = '/pages/tournaments/my.html';
-      const title = 'Pozvani ste na turnir';
-      const msg = `Pozvani ste na turnir "${tournament.name}" (${fmtDate(tournament.date_start)} - ${fmtDate(tournament.date_end)}).`;
-      await createNotification(m.user_id, req.user.club_id, title, msg, 'info', link);
 
-      if (MAIL_ENABLED && m.email) {
-        try {
-          const r = await renderEmail('tournament_invite', {
-            ime: m.name, turnir: tournament.name, selekcija: selection_names || '-',
-            datum_od: fmtDate(tournament.date_start), datum_do: fmtDate(tournament.date_end),
-            lokacija: tournament.location || '-', __link: `${APP_URL}${link}`,
-          });
-          if (r.enabled) await sendMail({ to: m.email, subject: r.subject, html: r.html });
-        } catch (err) { console.error('[mail] tournament_invite failed:', err.message); }
+      if (newlyInvited) {
+        const title = 'Pozvani ste na turnir';
+        const msg = `Pozvani ste na turnir "${tournament.name}" (${fmtDate(tournament.date_start)} - ${fmtDate(tournament.date_end)}).`;
+        await createNotification(m.user_id, req.user.club_id, title, msg, 'info', link);
+
+        if (MAIL_ENABLED && m.email) {
+          try {
+            const r = await renderEmail('tournament_invite', {
+              ime: m.name, turnir: tournament.name, selekcija: selection_names || '-',
+              datum_od: fmtDate(tournament.date_start), datum_do: fmtDate(tournament.date_end),
+              lokacija: tournament.location || '-', __link: `${APP_URL}${link}`,
+            });
+            if (r.enabled) await sendMail({ to: m.email, subject: r.subject, html: r.html });
+          } catch (err) { console.error('[mail] tournament_invite failed:', err.message); }
+        }
       }
 
       if (feeCreated) {
