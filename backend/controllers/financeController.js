@@ -2,12 +2,13 @@ const db = require('../config/db');
 
 exports.getAll = async (req, res) => {
   try {
-    const { type, year, month } = req.query;
+    const { type, year, month, category } = req.query;
     let where = 'f.club_id = ?';
     const params = [req.user.club_id];
     if (type) { where += ' AND f.type = ?'; params.push(type); }
     if (year)  { where += ' AND YEAR(f.date) = ?'; params.push(year); }
     if (month) { where += ' AND MONTH(f.date) = ?'; params.push(month); }
+    if (category) { where += ' AND f.category = ?'; params.push(category); }
     const [rows] = await db.query(
       `SELECT f.*, u.name as created_by_name FROM finances f LEFT JOIN users u ON f.created_by = u.id WHERE ${where} ORDER BY f.date DESC`,
       params

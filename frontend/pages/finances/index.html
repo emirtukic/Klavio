@@ -154,6 +154,9 @@
             <option value="income">Prihodi</option>
             <option value="expense">Rashodi</option>
           </select>
+          <select class="form-select form-select-sm" id="filterCategory" style="width:auto;" onchange="applyFilters()">
+            <option value="">Sve kategorije</option>
+          </select>
         </div>
       </div>
       <div class="table-responsive">
@@ -339,13 +342,26 @@
     sel.innerHTML = html;
   }
 
+  /* ── Category filter setup - built once from the full unfiltered list so
+     its options don't shift under the user as they change year/type ── */
+  async function loadCategoryFilter() {
+    try {
+      const all = await apiGet('/finances');
+      const cats = [...new Set([...DEFAULT_CATEGORIES, ...all.map(e => e.category).filter(Boolean)])].sort();
+      document.getElementById('filterCategory').innerHTML =
+        '<option value="">Sve kategorije</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    } catch (e) {}
+  }
+
   /* ── Load data ── */
   async function load() {
-    const year  = document.getElementById('filterYear').value;
-    const type  = document.getElementById('filterType').value;
+    const year     = document.getElementById('filterYear').value;
+    const type     = document.getElementById('filterType').value;
+    const category = document.getElementById('filterCategory').value;
     const qp    = new URLSearchParams();
     if (year) qp.set('year', year);
     if (type) qp.set('type', type);
+    if (category) qp.set('category', category);
     const qs = qp.toString() ? '?' + qp.toString() : '';
 
     try {
@@ -661,6 +677,7 @@
 
   /* ── Init ── */
   buildYearFilter();
+  loadCategoryFilter();
   load();
   loadGoals();
   loadFeesOverview();
