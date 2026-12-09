@@ -173,7 +173,7 @@ let tournament = null;
 
 function feeStatusInfo(fee, tournament) {
   if (!fee) return { label: '-', cls: 'bg-secondary-subtle text-secondary-emphasis' };
-  if (fee.status === 'paid') return { label: 'Plaćeno', cls: 'bg-success-subtle text-success-emphasis' };
+  if (fee.fee_status === 'paid') return { label: 'Plaćeno', cls: 'bg-success-subtle text-success-emphasis' };
   const overdue = (tournament.date_start || '').slice(0, 10) < todayStr();
   return overdue
     ? { label: 'Zakašnjelo', cls: 'bg-danger-subtle text-danger-emphasis' }
