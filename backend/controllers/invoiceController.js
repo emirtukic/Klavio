@@ -3,7 +3,7 @@ const db = require('../config/db');
 exports.getAll = async (req, res) => {
   try {
     const [rows] = await db.query(`
-      SELECT i.*, c.name AS club_name, c.logo_url
+      SELECT i.*, c.name AS club_name, c.logo_url, c.city
       FROM invoices i JOIN clubs c ON c.id = i.club_id
       ORDER BY i.created_at DESC
     `);

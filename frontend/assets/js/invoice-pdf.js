@@ -1,0 +1,137 @@
+// Generisanje PDF fakture (jsPDF) - dijeli se između my-invoices i platform-invoices stranica.
+// Potrebno je prije ovog fajla učitati jspdf i jspdf-autotable.
+
+let _klavioLogoCache = null;
+async function _loadKlavioLogo() {
+  if (_klavioLogoCache !== null) return _klavioLogoCache;
+  try {
+    // klavio-logo.png je puni wordmark sa BIJELIM tekstom (za tamne pozadine, npr. endcard reklame) -
+    // na bijeloj fakturi tekst "KLAVIO" bi bio nevidljiv, zato koristimo samo kvadratnu ikonicu (favicon).
+    const res = await fetch('/assets/img/favicon-192.png');
+    const blob = await res.blob();
+    _klavioLogoCache = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch (e) { _klavioLogoCache = false; }
+  return _klavioLogoCache;
+}
+
+const INV_STATUS_LABEL = { paid: 'PLAĆENO', unpaid: 'NEPLAĆENO', overdue: 'U KAŠNJENJU', cancelled: 'STORNIRANO' };
+const INV_STATUS_COLOR = { paid: [22,163,74], unpaid: [217,119,6], overdue: [220,38,38], cancelled: [100,116,139] };
+
+async function downloadInvoicePDF(invoice, club) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const M = 16;
+  const fmt  = n => parseFloat(n || 0).toFixed(2) + ' KM';
+  const fmtD = d => d ? new Date(d).toLocaleDateString('bs-BA') : '-';
+  const clubName = (club && club.name) || invoice.club_name || '-';
+  const clubCity = (club && club.city) || invoice.city || '';
+
+  const logo = await _loadKlavioLogo();
+  if (logo) doc.addImage(logo, 'PNG', M, 14, 9, 9);
+  const headX = M + (logo ? 12 : 0);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(30,41,59);
+  doc.text('KLAVIO', headX, 19);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(100,116,139);
+  doc.text('klavioclub.com  ·  info@klavioclub.com', headX, 23.2);
+
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(30,41,59);
+  doc.text('FAKTURA', pageW - M, 18.5, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(71,85,105);
+  doc.text('Br. ' + (invoice.invoice_number || '-'), pageW - M, 23, { align: 'right' });
+
+  doc.setDrawColor(226,232,240); doc.setLineWidth(0.3);
+  doc.line(M, 29, pageW - M, 29);
+
+  let y = 37;
+  const col2 = pageW / 2 + 5;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(148,163,184);
+  doc.text('IZDAVALAC', M, y);
+  doc.text('ZA', col2, y);
+
+  y += 4.6;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(30,41,59);
+  doc.text('Klavio', M, y);
+  doc.text(clubName, col2, y);
+
+  y += 4.4;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71,85,105);
+  doc.text('info@klavioclub.com', M, y);
+  if (clubCity) doc.text(clubCity, col2, y);
+
+  y += 11;
+  const metaRows = [
+    ['Datum izdavanja', fmtD(invoice.created_at)],
+    ['Rok plaćanja', fmtD(invoice.due_date)],
+    ['Period obračuna', invoice.period_start ? (fmtD(invoice.period_start) + ' - ' + fmtD(invoice.period_end)) : '-'],
+  ];
+  metaRows.forEach(([label, val], i) => {
+    const yy = y + i * 4.6;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(148,163,184);
+    doc.text(label, M, yy);
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(30,41,59);
+    doc.text(val, M + 30, yy);
+  });
+
+  const stColor = INV_STATUS_COLOR[invoice.status] || [100,116,139];
+  const stLabel = INV_STATUS_LABEL[invoice.status] || String(invoice.status || '').toUpperCase();
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
+  const badgeW = doc.getTextWidth(stLabel) + 7;
+  doc.setFillColor(stColor[0], stColor[1], stColor[2]);
+  doc.roundedRect(pageW - M - badgeW, y - 4.2, badgeW, 6, 1.5, 1.5, 'F');
+  doc.setTextColor(255,255,255);
+  doc.text(stLabel, pageW - M - badgeW / 2, y, { align: 'center' });
+
+  y += 16;
+  const desc = (invoice.notes && invoice.notes.trim())
+    ? invoice.notes.trim()
+    : 'Klavio pretplata' + (invoice.period_start ? ` (${fmtD(invoice.period_start)} - ${fmtD(invoice.period_end)})` : '');
+
+  doc.autoTable({
+    startY: y,
+    head: [['Opis', 'Iznos']],
+    body: [[desc, fmt(invoice.amount)]],
+    styles: { fontSize: 8, cellPadding: 3, lineColor: [226,232,240], lineWidth: 0.15 },
+    headStyles: { fillColor: [30,41,59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 },
+    columnStyles: { 1: { halign: 'right', cellWidth: 28 } },
+    margin: { left: M, right: M },
+  });
+
+  let ty = doc.lastAutoTable.finalY + 7;
+  doc.setDrawColor(226,232,240); doc.setLineWidth(0.25);
+  doc.line(pageW - M - 55, ty, pageW - M, ty);
+  ty += 5.5;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(71,85,105);
+  doc.text('UKUPNO', pageW - M - 55, ty);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(37,99,235);
+  doc.text(fmt(invoice.amount), pageW - M, ty, { align: 'right' });
+
+  ty += 5.5;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+  if (invoice.status === 'paid' && invoice.paid_date) {
+    doc.setTextColor(22,163,74);
+    doc.text('Plaćeno ' + fmtD(invoice.paid_date), pageW - M, ty, { align: 'right' });
+  } else {
+    doc.setTextColor(148,163,184);
+    doc.text('Za uplatu kontaktirati info@klavioclub.com', pageW - M, ty, { align: 'right' });
+  }
+
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(226,232,240); doc.setLineWidth(0.25);
+    doc.line(M, pageH - 14, pageW - M, pageH - 14);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(148,163,184);
+    doc.text('Klavio · info@klavioclub.com · klavioclub.com', M, pageH - 10);
+    doc.text(`Faktura ${invoice.invoice_number || ''} · Stranica ${i}/${totalPages}`, pageW - M, pageH - 10, { align: 'right' });
+  }
+
+  doc.save(`faktura-${(invoice.invoice_number || 'klavio').replace(/[^a-z0-9-]/gi, '_')}.pdf`);
+  if (typeof showToast === 'function') showToast('PDF preuzet', 'success');
+}
