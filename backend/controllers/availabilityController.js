@@ -35,6 +35,18 @@ exports.setAvailability = async (req, res) => {
       VALUES (?,?,?,?,?)
       ON DUPLICATE KEY UPDATE status=VALUES(status), note=VALUES(note)
     `, [member.id, event_type, event_id, status, note||null]);
+
+    // RSVP na turnir vrijedi za sve utakmice tog turnira - igrač ne treba
+    // posebno potvrđivati svaku generisanu utakmicu.
+    if (event_type === 'tournament') {
+      await db.query(`
+        INSERT INTO member_availability (member_id, event_type, event_id, status, note)
+        SELECT ?, 'match', m.id, ?, ?
+        FROM matches m WHERE m.tournament_id = ?
+        ON DUPLICATE KEY UPDATE status=VALUES(status), note=VALUES(note)
+      `, [member.id, status, note||null, event_id]);
+    }
+
     res.json({ message: 'Dostupnost ažurirana' });
 
     // Decline + reason -> let the coach(es)/admin know, instead of leaving

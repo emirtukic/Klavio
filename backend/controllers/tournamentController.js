@@ -251,6 +251,15 @@ exports.addMatch = async (req, res) => {
       [req.user.club_id, selId, tournament.id, opponent, location || tournament.location || null, match_date, matchType, homeAway, notes || null]
     );
 
+    // Igrači koji su već odgovorili na poziv za turnir ne treba da ponovo
+    // potvrđuju ovu, naknadno dodatu utakmicu - naslijedi njihov odgovor.
+    await db.query(`
+      INSERT INTO member_availability (member_id, event_type, event_id, status, note)
+      SELECT member_id, 'match', ?, status, note
+      FROM member_availability WHERE event_type='tournament' AND event_id=?
+      ON DUPLICATE KEY UPDATE status=VALUES(status), note=VALUES(note)
+    `, [result.insertId, tournament.id]);
+
     notifyMatchCreated(
       { opponent, location: location || tournament.location, match_date, match_type: matchType, home_away: homeAway },
       req.user.club_id, selId, req.user.id
