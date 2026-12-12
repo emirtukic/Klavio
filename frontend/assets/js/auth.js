@@ -90,6 +90,7 @@ const NAV = {
     { href:'/pages/system-notifications/index.html',  icon:'megaphone',      label:'Sistemske obavijesti' },
     { href:'/pages/support-tickets/index.html',       icon:'headset',        label:'Support ticketi' },
     { href:'/pages/email-templates/index.html',       icon:'envelope-paper', label:'Email šabloni' },
+    { href:'/pages/outreach/index.html',              icon:'send',           label:'Outreach' },
     { section:'Monitoring' },
     { href:'/pages/platform-activity/index.html',     icon:'journal-text',   label:'Log aktivnosti' },
     { section:'Račun' },

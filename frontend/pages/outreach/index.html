@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-v3.png"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <script src="/assets/js/cookie-consent.js" defer></script>
+  <title>Outreach | Klavio</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="../../assets/css/style.css" rel="stylesheet">
+  <style>
+    .followup-due { background: #fef2f2 !important; }
+    .opened-yes { color:#166534; font-weight:600; }
+    .opened-no { color:#94a3b8; }
+  </style>
+</head>
+<body>
+<div class="sidebar"></div>
+<div class="main-content">
+  <div class="topbar">
+    <span class="topbar-title">Outreach</span>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-danger" id="userRole"></span>
+      <span class="fw-semibold small" id="userName"></span>
+    </div>
+  </div>
+  <div class="page-body">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div><h4>Outreach</h4><p class="text-muted mb-0">Praćenje kontaktiranih klubova/škola fudbala.</p></div>
+      <button class="btn btn-primary" onclick="openCreate()"><i class="bi bi-plus me-1"></i>Novi lead</button>
+    </div>
+
+    <div class="card table-card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 table-mobile-cards">
+          <thead><tr><th>Klub</th><th>Kontakt</th><th>Status</th><th>Otvoreno</th><th>Sljedeći follow-up</th><th></th></tr></thead>
+          <tbody id="leadsTable">
+            <tr class="sk-row"><td><div class="skeleton" style="height:13px;width:60%;"></div></td><td><div class="skeleton" style="height:13px;width:70%;"></div></td><td><div class="skeleton" style="height:20px;width:80px;border-radius:999px;"></div></td><td><div class="skeleton" style="height:13px;width:50%;"></div></td><td><div class="skeleton" style="height:13px;width:60%;"></div></td><td><div class="skeleton" style="height:28px;width:90px;border-radius:6px;"></div></td></tr>
+            <tr class="sk-row"><td><div class="skeleton" style="height:13px;width:50%;"></div></td><td><div class="skeleton" style="height:13px;width:65%;"></div></td><td><div class="skeleton" style="height:20px;width:80px;border-radius:999px;"></div></td><td><div class="skeleton" style="height:13px;width:50%;"></div></td><td><div class="skeleton" style="height:13px;width:60%;"></div></td><td><div class="skeleton" style="height:28px;width:90px;border-radius:6px;"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Novi lead -->
+<div class="modal fade" id="createModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Novi lead</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">Naziv kluba/škole *</label><input type="text" class="form-control" id="cClub"></div>
+          <div class="col-12"><label class="form-label">Ime kontakta</label><input type="text" class="form-control" id="cName"></div>
+          <div class="col-12"><label class="form-label">Email *</label><input type="email" class="form-control" id="cEmail"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+        <button class="btn btn-primary" onclick="createLead()">Dodaj</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Uredi lead -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Uredi lead</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="eId">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label">Status</label>
+            <select class="form-select" id="eStatus">
+              <option value="new">Novi</option>
+              <option value="contacted">Kontaktiran</option>
+              <option value="replied">Odgovorio</option>
+              <option value="demo_scheduled">Dogovoren poziv</option>
+              <option value="won">Dobijen</option>
+              <option value="lost">Odbio</option>
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">Sljedeći follow-up</label>
+            <input type="date" class="form-control" id="eFollowup">
+          </div>
+          <div class="col-12"><label class="form-label">Bilješka</label><textarea class="form-control" id="eNotes" rows="3"></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+        <button class="btn btn-primary" onclick="saveEdit()">Sačuvaj</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pošalji mail -->
+<div class="modal fade" id="sendModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Pošalji outreach mail</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="sId">
+        <div class="mb-2 small text-muted">Prima: <span id="sTo" class="fw-semibold"></span></div>
+        <div class="mb-3">
+          <label class="form-label">Naslov</label>
+          <input type="text" class="form-control" id="sSubject">
+        </div>
+        <div class="mb-0">
+          <label class="form-label">Tekst (prilagodi prvu rečenicu po klubu)</label>
+          <textarea class="form-control" id="sBody" rows="10"></textarea>
+          <div class="form-text">Potpis se automatski dodaje na kraj maila.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+        <button class="btn btn-primary" onclick="submitSend()"><i class="bi bi-send me-1"></i>Pošalji</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../assets/js/auth.js"></script>
+<script src="../../assets/js/api.js"></script>
+<script src="../../assets/js/utils.js"></script>
+<script>
+const user = requireRole('super_admin');
+setUserInfo(user);
+buildSidebar();
+
+const STATUS_LABEL = { new:'Novi', contacted:'Kontaktiran', replied:'Odgovorio', demo_scheduled:'Dogovoren poziv', won:'Dobijen', lost:'Odbio' };
+const STATUS_COLOR = { new:'secondary', contacted:'info', replied:'warning', demo_scheduled:'primary', won:'success', lost:'danger' };
+
+let leads = [];
+let template = { subject: '', body_html: '' };
+
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+async function load() {
+  try {
+    const [rows, tpl] = await Promise.all([apiGet('/outreach/leads'), apiGet('/outreach/template')]);
+    leads = rows;
+    template = tpl;
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+function render() {
+  document.getElementById('leadsTable').innerHTML = leads.map(l => {
+    const due = l.next_followup_date && l.next_followup_date.slice(0, 10) <= todayStr();
+    return `
+      <tr class="${due ? 'followup-due' : ''}">
+        <td data-label="Klub" class="fw-semibold">${escHtml(l.club_name)}</td>
+        <td data-label="Kontakt" class="small">${escHtml(l.contact_name || '-')}<div class="text-muted">${escHtml(l.contact_email)}</div></td>
+        <td data-label="Status"><span class="badge bg-${STATUS_COLOR[l.status]}">${STATUS_LABEL[l.status]}</span></td>
+        <td data-label="Otvoreno">${l.opened_at
+          ? `<span class="opened-yes"><i class="bi bi-envelope-open"></i> ${new Date(l.opened_at).toLocaleString('bs-BA')}</span>`
+          : `<span class="opened-no"><i class="bi bi-envelope"></i> Nije otvoreno</span>`}</td>
+        <td data-label="Sljedeći follow-up" class="small">${l.next_followup_date ? new Date(l.next_followup_date).toLocaleDateString('bs-BA') : '-'}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <button class="btn btn-sm btn-outline-primary" onclick="openSend(${l.id})" title="Pošalji mail"><i class="bi bi-send"></i></button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="openEdit(${l.id})" title="Uredi"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="removeLead(${l.id})" title="Obriši"><i class="bi bi-trash"></i></button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('') || '<tr><td colspan="6" class="text-center text-muted py-3">Nema leadova</td></tr>';
+}
+
+function openCreate() {
+  document.getElementById('cClub').value = '';
+  document.getElementById('cName').value = '';
+  document.getElementById('cEmail').value = '';
+  new bootstrap.Modal(document.getElementById('createModal')).show();
+}
+
+async function createLead() {
+  const club_name = document.getElementById('cClub').value.trim();
+  const contact_name = document.getElementById('cName').value.trim();
+  const contact_email = document.getElementById('cEmail').value.trim();
+  if (!club_name || !contact_email) return showToast('Naziv kluba i email su obavezni', 'error');
+  try {
+    await apiPost('/outreach/leads', { club_name, contact_name, contact_email });
+    bootstrap.Modal.getInstance(document.getElementById('createModal')).hide();
+    showToast('Lead dodan', 'success');
+    load();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+function openEdit(id) {
+  const l = leads.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('eId').value = l.id;
+  document.getElementById('eStatus').value = l.status;
+  document.getElementById('eFollowup').value = l.next_followup_date ? l.next_followup_date.slice(0, 10) : '';
+  document.getElementById('eNotes').value = l.notes || '';
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+
+async function saveEdit() {
+  const id = document.getElementById('eId').value;
+  const body = {
+    status: document.getElementById('eStatus').value,
+    notes: document.getElementById('eNotes').value.trim(),
+    next_followup_date: document.getElementById('eFollowup').value || null,
+  };
+  try {
+    await api('/outreach/leads/' + id, { method: 'PATCH', body });
+    bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+    showToast('Lead ažuriran', 'success');
+    load();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+function removeLead(id) {
+  confirmDelete(async () => {
+    try {
+      await apiDelete('/outreach/leads/' + id);
+      showToast('Lead obrisan', 'success');
+      load();
+    } catch (e) { showToast(e.message, 'error'); }
+  }, 'Obrisati ovaj lead?');
+}
+
+function openSend(id) {
+  const l = leads.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('sId').value = l.id;
+  document.getElementById('sTo').textContent = l.contact_email;
+  document.getElementById('sSubject').value = template.subject.replace(/\{\{klub\}\}/g, l.club_name);
+  document.getElementById('sBody').value = template.body_html.replace(/\{\{klub\}\}/g, l.club_name);
+  new bootstrap.Modal(document.getElementById('sendModal')).show();
+}
+
+async function submitSend() {
+  const id = document.getElementById('sId').value;
+  const subject = document.getElementById('sSubject').value.trim();
+  const body_html = document.getElementById('sBody').value.trim();
+  if (!subject || !body_html) return showToast('Naslov i tekst su obavezni', 'error');
+  try {
+    await apiPost('/outreach/leads/' + id + '/send', { subject, body_html });
+    bootstrap.Modal.getInstance(document.getElementById('sendModal')).hide();
+    showToast('Mail poslan', 'success');
+    load();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+load();
+</script>
+</body>
+</html>

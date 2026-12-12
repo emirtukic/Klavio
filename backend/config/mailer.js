@@ -18,6 +18,7 @@ async function send(options) {
       subject:     options.subject,
       htmlContent: options.html,
       textContent: options.text,
+      ...(options.tags ? { tags: options.tags } : {}),
     }),
   });
 
