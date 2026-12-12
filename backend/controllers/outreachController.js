@@ -73,9 +73,26 @@ exports.brevoWebhook = async (req, res) => {
     const events = Array.isArray(req.body) ? req.body : [req.body];
     for (const ev of events) {
       if (!ev || ev.event !== 'opened') continue;
-      const tag = ev.tag || (Array.isArray(ev.tags) ? ev.tags[0] : null);
-      if (!tag || !tag.startsWith('outreach-')) continue;
-      const leadId = Number(tag.slice('outreach-'.length));
+      console.log('[outreach webhook] opened event:', JSON.stringify(ev));
+
+      // Primarno poredi preko message-id (tačan, nezavisan od formata taga).
+      const msgId = ev['message-id'] || ev.message_id || ev.messageId;
+      if (msgId) {
+        const [r] = await db.query('UPDATE outreach_leads SET opened_at = COALESCE(opened_at, NOW()) WHERE last_message_id=?', [msgId]);
+        if (r.affectedRows > 0) continue;
+      }
+
+      // Fallback preko taga - Brevo ga ponekad šalje kao niz, a ponekad kao JSON-string niza.
+      let tag = ev.tag;
+      if (!tag && ev.tags) {
+        if (Array.isArray(ev.tags)) tag = ev.tags[0];
+        else if (typeof ev.tags === 'string') {
+          try { const parsed = JSON.parse(ev.tags); tag = Array.isArray(parsed) ? parsed[0] : ev.tags; }
+          catch { tag = ev.tags; }
+        }
+      }
+      if (!tag || !String(tag).startsWith('outreach-')) continue;
+      const leadId = Number(String(tag).slice('outreach-'.length));
       if (!leadId) continue;
       await db.query('UPDATE outreach_leads SET opened_at = COALESCE(opened_at, NOW()) WHERE id=?', [leadId]);
     }
